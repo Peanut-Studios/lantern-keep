@@ -18,10 +18,10 @@ import { Game } from '../game/js/logic.js';
 await document.fonts.load('700 72px Fredoka');
 const g = new Game(3);
 g.gold = 9999;
-for (const [k, c, r] of [['lantern', 12, 5], ['archer', 13, 4], ['mage', 15, 5], ['lantern', 16, 8], ['archer', 15, 8], ['archer', 10, 4], ['lantern', 8, 6]]) g.build(k, c, r);
+for (const [k, c, r] of [['lantern', 12, 5], ['archer', 13, 4], ['mage', 15, 5], ['lantern', 16, 8], ['archer', 15, 8], ['bell', 10, 4], ['lantern', 8, 6], ['brazier', 7, 3]]) g.build(k, c, r);
 g.startNight();
 g.night = 2;
-for (const k of ['goblin', 'wolf', 'skeleton', 'shade', 'goblin', 'goblin', 'skeleton', 'wolf']) g.spawn(k);
+for (const k of ['goblin', 'wolf', 'moth', 'brute', 'shade', 'goblin', 'moth', 'skeleton', 'wolf']) g.spawn(k);
 g.monsters.forEach((m, i) => { m.d = 560 + i * 70; });
 g.queue = [];
 for (let i = 0; i < 40; i++) { g.step(1 / 60); }
