@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const coin = '<span class="ico coin"></span>';
 
 export function buildCards() {
-  $('cards').innerHTML = Object.entries(PIECES).map(([kind, d]) => `
+  $('cards').innerHTML = Object.entries(PIECES).filter(([, d]) => !d.soon).map(([kind, d]) => `
     <button class="card" data-build="${kind}" data-tip="<h4>${d.name}</h4>${d.blurb}">
       <canvas data-icon="${kind}"></canvas>
       <span class="nm">${d.name}</span>

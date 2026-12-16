@@ -1,8 +1,9 @@
 // Wires the rules (logic.js), the painted map (scene.js) and the page (ui.js) together.
-import { WORLD, PIECES } from './data.js';
+import { WORLD, PIECES, MONSTERS } from './data.js';
 import { Game, tileAt } from './logic.js';
 import { Scene, W, H } from './scene.js';
 import * as ui from './ui.js';
+import { audio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
@@ -28,6 +29,7 @@ function start() {
   state.selected = 0;
   ui.resetHud();
   ui.closeModal();
+  audio.phase('dusk');
   ui.banner('Dusk', '', 'Hang lanterns, then build towers in their light');
   render();
 }
@@ -49,6 +51,7 @@ function clickTile(c, r) {
       if (g.gold < PIECES[kind].cost) { ui.toast(`Not enough gold for a ${PIECES[kind].name}`, 'bad'); return; }
       g.build(kind, c, r);
       scene.handle(g.events);
+      audio.handle(g.events);
       g.events = [];
       if (g.gold < PIECES[kind].cost) state.placing = null;
     } else {
@@ -65,7 +68,7 @@ function clickTile(c, r) {
 function upgrade() {
   const g = state.game;
   if (!state.selected || !g.upgrade(state.selected)) return;
-  scene.handle(g.events); g.events = [];
+  scene.handle(g.events); audio.handle(g.events); g.events = [];
   const p = g.piece(state.selected);
   ui.toast(`${PIECES[p.kind].name} is now level ${p.lvl}`, 'gold');
   render();
@@ -74,7 +77,7 @@ function upgrade() {
 function sell() {
   const g = state.game;
   if (!state.selected || !g.sell(state.selected)) return;
-  scene.handle(g.events); g.events = [];
+  scene.handle(g.events); audio.handle(g.events); g.events = [];
   state.selected = 0;
   render();
 }
@@ -98,6 +101,9 @@ function handleEvents(events) {
     else if (e.type === 'leak' && e.hearts > 1) ui.toast('The Bone King reached the gate!', 'bad');
   }
   scene.handle(events);
+  audio.handle(events);
+  const boss = state.game.phase === 'night' && state.game.monsters.some((m) => MONSTERS[m.kind].boss);
+  if (boss !== state.boss) { state.boss = boss; if (boss) audio.phase('boss'); else if (state.game.phase === 'night') audio.phase('night'); }
 }
 
 function checkOver() {
@@ -159,8 +165,10 @@ stage.addEventListener('click', (ev) => {
 stage.addEventListener('contextmenu', (ev) => { ev.preventDefault(); state.placing = null; state.selected = 0; if (scene.hover) scene.hover.kind = null; render(); });
 
 document.addEventListener('click', (ev) => {
+  audio.init();
   const t = ev.target.closest('[data-build],[data-act]');
   if (!t) return;
+  audio.ui(t.dataset.build ? 'pick' : 'click');
   if (t.dataset.build) pick(t.dataset.build);
   else if (t.dataset.act === 'start') start();
   else if (t.dataset.act === 'night') beginNight();
@@ -169,6 +177,8 @@ document.addEventListener('click', (ev) => {
   else if (t.dataset.act === 'speed') toggleSpeed();
 });
 document.addEventListener('keydown', (ev) => {
+  audio.init();
+  if (ev.key === 'm' || ev.key === 'M') { audio.toggleMute(); ui.toast(audio.muted ? 'Sound off' : 'Sound on'); return; }
   const kind = Object.keys(PIECES).find((k) => PIECES[k].key === ev.key);
   if (kind) pick(kind);
   else if (ev.code === 'Space') { ev.preventDefault(); if (state.phase === 'play') beginNight(); else start(); }
@@ -208,6 +218,7 @@ fit();
 window.addEventListener('resize', fit);
 render();
 ui.titleScreen(state.best);
+audio.phase('title');
 requestAnimationFrame(frame);
 
 // Hooks for the browser smoke test (tests/smoke.mjs). Keep these.

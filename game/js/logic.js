@@ -120,7 +120,7 @@ export class Game {
 
   build(kind, c, r) {
     const def = PIECES[kind];
-    if (!def || !this.canBuild(c, r) || this.gold < def.cost) return null;
+    if (!def || def.soon || !this.canBuild(c, r) || this.gold < def.cost) return null;
     this.gold -= def.cost;
     const p = { id: this.nextId++, kind, c, r, x: tileX(c), y: tileY(r), lvl: 1, spent: def.cost, cd: 0.3, aim: Math.PI, target: 0, fired: 0 };
     this.pieces.push(p);

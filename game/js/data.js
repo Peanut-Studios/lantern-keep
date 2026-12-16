@@ -43,12 +43,12 @@ export const PIECES = {
     blurb: 'Slow orbs that burst, hurting every monster close by.',
   },
   bell: {
-    name: 'Bell Tower', key: '4', cost: 70, up: [55, 80],
+    name: 'Bell Tower', key: '4', soon: true, // soon: not in the rules yet, hidden from the build bar cost: 70, up: [55, 80],
     range: [2.4, 2.7, 3.0], slow: [0.35, 0.45, 0.55], slowTime: 1.6, rate: [2.2, 2.0, 1.8],
     blurb: 'Rings out and slows every lit monster in range.',
   },
   brazier: {
-    name: 'Brazier', key: '5', cost: 110, up: [80, 110],
+    name: 'Brazier', key: '5', soon: true, cost: 110, up: [80, 110],
     light: [1.5, 1.8, 2.1], dmg: [4, 7, 11], rate: [0.5, 0.5, 0.5],
     blurb: 'A small light of its own that burns every monster inside it.',
   },
