@@ -42,6 +42,16 @@ export const PIECES = {
     range: [2.3, 2.6, 2.9], dmg: [16, 26, 40], rate: [1.4, 1.2, 1.0], speed: 300, splash: 0.95,
     blurb: 'Slow orbs that burst, hurting every monster close by.',
   },
+  bell: {
+    name: 'Bell Tower', key: '4', cost: 70, up: [55, 80],
+    range: [2.4, 2.7, 3.0], slow: [0.35, 0.45, 0.55], slowTime: 1.6, rate: [2.2, 2.0, 1.8],
+    blurb: 'Rings out and slows every lit monster in range.',
+  },
+  brazier: {
+    name: 'Brazier', key: '5', cost: 110, up: [80, 110],
+    light: [1.5, 1.8, 2.1], dmg: [4, 7, 11], rate: [0.5, 0.5, 0.5],
+    blurb: 'A small light of its own that burns every monster inside it.',
+  },
 };
 
 export const MONSTERS = {
@@ -49,6 +59,9 @@ export const MONSTERS = {
   wolf: { name: 'Wolf', hp: 22, speed: 150, gold: 5, size: 15, blurb: 'Fast. Light the road well ahead of it.' },
   skeleton: { name: 'Skeleton', hp: 80, speed: 64, gold: 9, size: 15, blurb: 'Slow and tough.' },
   shade: { name: 'Shade', hp: 34, speed: 78, gold: 7, size: 15, dark: true, blurb: 'Runs nearly twice as fast in the dark.' },
+  moth: { name: 'Moth', hp: 26, speed: 88, gold: 6, size: 14, flying: true, blurb: 'Crowds lanterns and dims them while it lives.' },
+  brute: { name: 'Brute', hp: 150, speed: 48, gold: 12, size: 18, armor: 5, blurb: 'Armored: every hit does 5 less damage. Mages help.' },
+  queen: { name: 'Moth Queen', hp: 800, speed: 46, gold: 50, size: 22, hearts: 3, boss: true, blurb: 'Boss of night 5. Calls moths as she flies.' },
   king: { name: 'Bone King', hp: 1500, speed: 44, gold: 80, size: 26, hearts: 5, boss: true, blurb: 'The boss of the last night. Costs 5 hearts.' },
 };
 
