@@ -8,7 +8,7 @@ import { serve } from '../tools/serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = process.argv[2] || 'game';
-const OUT = 'build/screens';
+const OUT = process.env.SCREENS || 'build/screens'; // SCREENS=dir keeps parallel runs apart
 fs.mkdirSync(OUT, { recursive: true });
 
 const server = await serve(dir);
