@@ -3,37 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slime Smack</title>
-<link rel="icon" href="assets/sprites/slime.png">
+<title>Lantern Keep</title>
+<link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<!-- SAMPLE GAME "Slime Smack". Keep the frame (top bar, stage, side panel, modal, tip, toasts); replace the rest. -->
+<div id="sky" aria-hidden="true"></div>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><img src="assets/sprites/slime.png" alt="" class="px brand-ico"><span>SLIME<br>SMACK</span></div>
+    <div class="brand"><img src="assets/icon.svg" alt="" class="brand-ico"><span>Lantern<br>Keep</span></div>
     <div class="chips">
-      <div class="chip gold" data-tip="Slimes smacked."><img src="assets/sprites/coin.png" class="px" alt=""><b id="score">0</b></div>
-      <div class="chip hearts" data-tip="A wrong lane or an escape costs a heart."><span id="hearts"></span></div>
-      <div class="chip"><span class="lbl">BEST</span><b id="best">0</b></div>
+      <div class="chip night" data-tip="<h4>Night</h4>Survive every night to save the keep."><span class="ico moon"></span><span class="lbl">Night</span><b id="night">1/7</b></div>
+      <div class="chip gold" data-tip="<h4>Gold</h4>Monsters drop gold. Each dawn pays a bonus."><span class="ico coin"></span><b id="gold">0</b></div>
+      <div class="chip hearts" data-tip="<h4>Keep hearts</h4>Each monster at the gate takes one. The Bone King takes five."><span class="ico heart"></span><b id="hearts">20</b></div>
+      <div class="chip best"><span class="lbl">Best</span><b id="best">0</b></div>
     </div>
   </header>
   <main class="layout">
     <section class="col-left">
-      <div class="panel stage-panel">
+      <div class="stage-panel">
         <div class="stage-wrap" id="stageWrap">
-          <canvas id="scene" width="320" height="180"></canvas>
+          <canvas id="scene"></canvas>
           <div class="banner" id="banner"></div>
           <div class="floaters" id="floaters"></div>
+          <div class="speed" id="speedBox"><button class="btn small ghost" data-act="speed" id="speedBtn" data-tip="Game speed (F)">x1</button></div>
         </div>
       </div>
-      <div class="panel"><div class="lanes" id="lanes"></div></div>
+      <div class="panel buildbar">
+        <div class="cards" id="cards"></div>
+        <button class="btn gold fight" data-act="night" id="nightBtn">Begin night<small id="nightSub">dusk ends in 30s</small></button>
+      </div>
     </section>
     <section class="col-right">
+      <div class="panel side" id="inspect"></div>
       <div class="panel side">
-        <div class="panel-h"><span>HOW TO PLAY</span></div>
-        <p>A slime pops out of a hole. <em>Smack its lane</em> before it escapes.</p>
-        <p>Keys <em>1-5</em> or click. Wrong lane or an escape costs a heart. It gets faster.</p>
+        <div class="panel-h"><span id="tonightH">Tonight</span></div>
+        <div class="tonight" id="tonight"></div>
+      </div>
+      <div class="panel side how">
+        <div class="panel-h"><span>How to play</span></div>
+        <p>Monsters walk the road to your keep at night. <em>Towers only shoot what is lit.</em></p>
+        <p>Place <em>lanterns</em> to light the road, then <em>archers</em> and <em>mages</em> inside the light. Click a piece to upgrade or sell it.</p>
+        <p class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> build · <kbd>Space</kbd> begin night · <kbd>F</kbd> speed · <kbd>Esc</kbd> cancel</p>
       </div>
     </section>
   </main>

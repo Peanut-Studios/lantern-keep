@@ -1,23 +1,33 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="../game/css/style.css">
-<!-- itch.io cover, 630x500. Rendered by tools/cover.mjs. SAMPLE: stage your own game's scene. -->
+<!-- itch.io cover, 630x500. Rendered by tools/cover.mjs: a staged night with towers aiming at monsters. -->
 <style>
-  html, body { margin: 0; width: 630px; height: 500px; overflow: hidden; background: #0b0910; }
-  #scene { position: absolute; left: -165px; top: -40px; width: 960px; height: 540px; image-rendering: pixelated; }
-  .shade { position: absolute; inset: 0; background: linear-gradient(rgba(11,9,16,.85) 0, rgba(11,9,16,0) 32%, rgba(11,9,16,0) 72%, rgba(11,9,16,.9) 100%); }
-  .title { position: absolute; top: 30px; left: 0; right: 0; text-align: center; font-family: 'Press Start 2P'; font-size: 44px; line-height: 1.25; color: #ffd23a; text-shadow: 5px 5px 0 #4a2f00; }
-  .tag { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-family: 'Press Start 2P'; font-size: 13px; color: #ece4f4; text-shadow: 2px 2px 0 #000; }
+  html, body { margin: 0; width: 630px; height: 500px; overflow: hidden; background: #0e0f26; }
+  #wrap { position: absolute; left: -330px; top: -10px; width: 1040px; height: 585px; }
+  #scene { width: 100%; height: 100%; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(rgba(14,15,38,.92) 0, rgba(14,15,38,0) 34%, rgba(14,15,38,0) 74%, rgba(14,15,38,.9) 100%); }
+  .title { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font-family: 'Fredoka'; font-weight: 700; font-size: 72px; line-height: 1; color: #ffd98a; letter-spacing: 1px; -webkit-text-stroke: 2px #2a1d1a; text-shadow: 0 5px 0 #2a1d1a, 0 0 40px rgba(255,181,71,.8); }
+  .tag { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-family: 'Fredoka'; font-weight: 600; font-size: 22px; color: #fff3d6; text-shadow: 0 2px 0 #2a1d1a, 0 0 14px rgba(0,0,0,.8); }
   .floaters { display: none; }
 </style></head>
-<body><canvas id="scene" width="320" height="180"></canvas><div class="shade"></div>
-<div class="title">SLIME<br>SMACK</div><div class="tag">SMACK IT BEFORE IT ESCAPES</div><div id="fl" class="floaters"></div>
+<body><div id="wrap"><canvas id="scene"></canvas></div><div class="shade"></div>
+<div class="title">Lantern Keep</div><div class="tag">Your towers only shoot what the lanterns light</div><div id="fl" class="floaters"></div>
 <script type="module">
-import { Scene, loadSprites } from '../game/js/scene.js';
-const sp = await loadSprites(['slime', 'grass', 'tree'], '../game/assets/sprites/');
-await document.fonts.ready;
-const scene = new Scene(document.getElementById('scene'), sp, document.getElementById('fl'));
-scene.handle([{ type: 'spawn', lane: 2 }]);
-scene.update(0.5);
-scene.draw();
+import { Scene } from '../game/js/scene.js';
+import { Game } from '../game/js/logic.js';
+await document.fonts.load('700 72px Fredoka');
+const g = new Game(3);
+g.gold = 9999;
+for (const [k, c, r] of [['lantern', 12, 5], ['archer', 13, 4], ['mage', 15, 5], ['lantern', 16, 8], ['archer', 15, 8], ['archer', 10, 4], ['lantern', 8, 6]]) g.build(k, c, r);
+g.startNight();
+g.night = 2;
+for (const k of ['goblin', 'wolf', 'skeleton', 'shade', 'goblin', 'goblin', 'skeleton', 'wolf']) g.spawn(k);
+g.monsters.forEach((m, i) => { m.d = 560 + i * 70; });
+g.queue = [];
+for (let i = 0; i < 40; i++) { g.step(1 / 60); }
+const scene = new Scene(document.getElementById('scene'), document.getElementById('fl'));
+scene.resize(1040, 585);
+for (let i = 0; i < 90; i++) scene.update(1 / 60, g);
+scene.draw(g);
 document.body.dataset.ready = '1';
 </script></body></html>

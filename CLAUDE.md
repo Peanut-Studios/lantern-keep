@@ -3,7 +3,7 @@
 This repo is one small game made from the studio web template (`MiBingy/web-game-template`). Read `GAME.md` first: it is the design and the scope.
 
 ## Scope (jam rules)
-- One core mechanic, one screen, a 1 to 3 minute loop. Ship in 2 to 4 days.
+- One core mechanic, one screen. z lifted the size limit for this game (see `GAME.md`): a run is 10 nights.
 - Cut features before cutting polish. If it is not in `GAME.md`, it is out of scope.
 
 ## Stack and layout
@@ -12,10 +12,10 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - Keep the rules pure and runnable in Node (`data.js`, `logic.js`: no DOM). Drawing lives in `scene.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
-## Look (the bar is the Relic Road artifact)
-- The interface is crisp HTML and CSS at full resolution: Press Start 2P for headings and buttons, VT323 for body text, dark panels with 2px borders, inset-shadow buttons, toasts, tooltips, modals, small animations.
-- Only the play area is pixel art: a 320x180 canvas scaled by whole numbers with `image-rendering: pixelated`. Sprites are 16x16 drawn at 2x (big things 3x or 4x).
-- Colors: the `:root` variables in `style.css`, plus the canvas theme in `data.js`. Imported art packs keep their own colors.
+## Look (this game: hand-painted storybook, NOT pixel art)
+- z asked for each game to have its own style. Lantern Keep is a warm storybook night: soft gradients, rounded vector shapes with dark ink outlines, glowing lantern light against a deep blue night. Drawn in code on a full-resolution canvas (world 960x540, backing store at device pixels) and in SVG. No pixel art, no `image-rendering: pixelated`.
+- The interface is crisp HTML and CSS: parchment panels, amber/brass buttons, Fredoka for headings and buttons, Nunito for text, toasts, tooltips, modals, small animations. The quality bar is still the Relic Road artifact.
+- Colors: the `:root` variables in `style.css`, plus `THEME` in `data.js`.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
 
 ## Done means

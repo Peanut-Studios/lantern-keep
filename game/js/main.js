@@ -1,98 +1,190 @@
-// Wires the rules (logic.js), the canvas (scene.js) and the page together.
-import { RULES } from './data.js';
-import { Game } from './logic.js';
-import { Scene, loadSprites, W, H } from './scene.js';
+// Wires the rules (logic.js), the painted map (scene.js) and the page (ui.js) together.
+import { WORLD, PIECES, MONSTERS } from './data.js';
+import { Game, tileAt } from './logic.js';
+import { Scene, W, H } from './scene.js';
+import * as ui from './ui.js';
+import { audio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
 const params = new URLSearchParams(location.search);
-const BEST_KEY = 'slime-smack.best'; // SAMPLE: rename per game
+const BEST_KEY = 'lantern-keep.best';
+const turbo = Number(params.get('turbo')) || 1; // test hook: extra speed for the smoke test
 
-const state = { phase: 'title', game: new Game(1) }; // title | play | over
-
-const bestScore = () => Number(localStorage.getItem(BEST_KEY) || 0);
+const state = { phase: 'title', game: new Game(1), placing: null, selected: 0, speed: 1, best: Number(localStorage.getItem(BEST_KEY) || 0) };
 
 function render() {
   const g = state.game;
-  $('score').textContent = `${g.score}`;
-  $('best').textContent = `${bestScore()}`;
-  let h = '';
-  for (let i = 0; i < RULES.hearts; i++) h += `<img src="assets/sprites/heart.png" class="px ${i < g.hearts ? '' : 'gone'}" alt="">`;
-  $('hearts').innerHTML = h;
-}
-
-function modal(html) { $('modalCard').innerHTML = html; $('modal').classList.add('on'); }
-function closeModal() { $('modal').classList.remove('on'); }
-function banner(text, kind = '') {
-  const el = $('banner');
-  el.className = `banner ${kind}`;
-  el.textContent = text;
-  void el.offsetWidth;
-  el.classList.add('show');
+  ui.renderHud(g, state);
+  ui.renderInspect(g, state);
+  ui.renderTonight(g);
+  scene.selected = state.selected;
 }
 
 function start() {
   const seed = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9);
   state.game = new Game(seed);
   state.phase = 'play';
-  closeModal();
-  banner('GO!');
+  state.placing = null;
+  state.selected = 0;
+  ui.resetHud();
+  ui.closeModal();
+  audio.phase('dusk');
+  ui.banner('Dusk', '', 'Hang lanterns, then build towers in their light');
   render();
 }
 
-function smack(lane) {
+// ---------- the player's actions (the smoke test calls these through real clicks) ----------
+function pick(kind) {
   if (state.phase !== 'play') return;
-  const hit = state.game.smack(lane);
-  scene.handle(state.game.events);
-  const btn = document.querySelector(`[data-lane="${lane}"]`);
-  btn.classList.add(hit ? 'flash' : 'miss');
-  setTimeout(() => btn.classList.remove('flash', 'miss'), 120);
+  state.placing = state.placing === kind ? null : kind;
+  state.selected = 0;
   render();
-  checkOver();
+}
+
+function clickTile(c, r) {
+  if (state.phase !== 'play') return;
+  const g = state.game;
+  if (state.placing) {
+    const kind = state.placing;
+    if (g.canBuild(c, r)) {
+      if (g.gold < PIECES[kind].cost) { ui.toast(`Not enough gold for a ${PIECES[kind].name}`, 'bad'); return; }
+      g.build(kind, c, r);
+      scene.handle(g.events);
+      audio.handle(g.events);
+      g.events = [];
+      if (g.gold < PIECES[kind].cost) state.placing = null;
+    } else {
+      const p = g.pieceAt(c, r);
+      if (p) { state.placing = null; state.selected = p.id; }
+    }
+  } else {
+    const p = g.pieceAt(c, r);
+    state.selected = p ? p.id : 0;
+  }
+  render();
+}
+
+function upgrade() {
+  const g = state.game;
+  if (!state.selected || !g.upgrade(state.selected)) return;
+  scene.handle(g.events); audio.handle(g.events); g.events = [];
+  const p = g.piece(state.selected);
+  ui.toast(`${PIECES[p.kind].name} is now level ${p.lvl}`, 'gold');
+  render();
+}
+
+function sell() {
+  const g = state.game;
+  if (!state.selected || !g.sell(state.selected)) return;
+  scene.handle(g.events); audio.handle(g.events); g.events = [];
+  state.selected = 0;
+  render();
+}
+
+function beginNight() {
+  if (state.phase !== 'play') return;
+  if (state.game.startNight()) handleEvents(state.game.events);
+  state.game.events = [];
+  render();
+}
+
+function toggleSpeed() {
+  state.speed = state.speed === 1 ? 2 : 1;
+  $('speedBtn').textContent = `x${state.speed}`;
+}
+
+function handleEvents(events) {
+  for (const e of events) {
+    if (e.type === 'nightStart') ui.banner(`Night ${e.night}`, '', e.night === 7 ? 'The Bone King walks tonight' : 'Keep the road lit');
+    else if (e.type === 'dawn') ui.banner('Dawn', 'win', `+${e.gold} gold`);
+    else if (e.type === 'leak' && e.hearts > 1) ui.toast('The Bone King reached the gate!', 'bad');
+  }
+  scene.handle(events);
+  audio.handle(events);
+  const boss = state.game.phase === 'night' && state.game.monsters.some((m) => MONSTERS[m.kind].boss);
+  if (boss !== state.boss) { state.boss = boss; if (boss) audio.phase('boss'); else if (state.game.phase === 'night') audio.phase('night'); }
 }
 
 function checkOver() {
   const g = state.game;
   if (!g.over || state.phase !== 'play') return;
   state.phase = 'over';
-  const newBest = g.score > bestScore();
-  if (newBest) localStorage.setItem(BEST_KEY, String(g.score));
-  banner('GAME OVER', 'lose');
-  setTimeout(() => modal(`<h1>GAME OVER</h1><p>You smacked <b>${g.score}</b> slimes${newBest ? ' — new best!' : '.'}</p>
-    <button class="btn gold fight" data-act="start">PLAY AGAIN</button>`), 900);
+  state.placing = null;
+  const newBest = g.score > state.best;
+  if (newBest) { state.best = g.score; localStorage.setItem(BEST_KEY, String(g.score)); }
+  ui.banner(g.won ? 'Victory' : 'Darkness falls', g.won ? 'win' : 'lose');
+  setTimeout(() => ui.endScreen(g, newBest, state.best), 1500);
   render();
 }
 
+// ---------- the loop ----------
 let last = performance.now();
 let acc = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (state.phase === 'play') {
-    acc += dt;
-    while (acc >= STEP) {
+    acc += dt * state.speed * turbo;
+    let n = 0;
+    while (acc >= STEP && n++ < 40) {
       acc -= STEP;
       state.game.step(STEP);
-      scene.handle(state.game.events);
-      if (state.game.events.length) render();
+      if (state.game.events.length) handleEvents(state.game.events);
       checkOver();
     }
+    render();
   }
-  scene.update(dt);
-  scene.draw();
+  scene.update(dt, state.game);
+  scene.draw(state.game);
   requestAnimationFrame(frame);
 }
 
+// ---------- input ----------
+const stage = $('stageWrap');
+function worldAt(ev) {
+  const r = $('scene').getBoundingClientRect();
+  return { x: ((ev.clientX - r.left) / r.width) * W, y: ((ev.clientY - r.top) / r.height) * H };
+}
+stage.addEventListener('mousemove', (ev) => {
+  const { x, y } = worldAt(ev);
+  const [c, r] = tileAt(x, y);
+  const g = state.game;
+  scene.hover = { c, r, kind: state.placing, ok: g.canBuild(c, r) && (!state.placing || g.gold >= PIECES[state.placing].cost) };
+  stage.classList.toggle('placing', !!state.placing);
+  stage.style.cursor = !state.placing && g.pieceAt(c, r) ? 'pointer' : '';
+});
+stage.addEventListener('mouseleave', () => { scene.hover = null; });
+stage.addEventListener('click', (ev) => {
+  if (ev.target.closest('button')) return;
+  const { x, y } = worldAt(ev);
+  const [c, r] = tileAt(x, y);
+  clickTile(c, r);
+  if (scene.hover) scene.hover.ok = state.game.canBuild(c, r);
+});
+stage.addEventListener('contextmenu', (ev) => { ev.preventDefault(); state.placing = null; state.selected = 0; if (scene.hover) scene.hover.kind = null; render(); });
+
 document.addEventListener('click', (ev) => {
-  const t = ev.target.closest('[data-lane],[data-act]');
+  audio.init();
+  const t = ev.target.closest('[data-build],[data-act]');
   if (!t) return;
-  if (t.dataset.lane !== undefined) smack(Number(t.dataset.lane));
+  audio.ui(t.dataset.build ? 'pick' : 'click');
+  if (t.dataset.build) pick(t.dataset.build);
   else if (t.dataset.act === 'start') start();
+  else if (t.dataset.act === 'night') beginNight();
+  else if (t.dataset.act === 'upgrade') upgrade();
+  else if (t.dataset.act === 'sell') sell();
+  else if (t.dataset.act === 'speed') toggleSpeed();
 });
 document.addEventListener('keydown', (ev) => {
-  const n = Number(ev.key);
-  if (n >= 1 && n <= RULES.lanes) smack(n - 1);
-  else if (ev.code === 'Space' && state.phase !== 'play') { ev.preventDefault(); start(); }
+  audio.init();
+  if (ev.key === 'm' || ev.key === 'M') { audio.toggleMute(); ui.toast(audio.muted ? 'Sound off' : 'Sound on'); return; }
+  const kind = Object.keys(PIECES).find((k) => PIECES[k].key === ev.key);
+  if (kind) pick(kind);
+  else if (ev.code === 'Space') { ev.preventDefault(); if (state.phase === 'play') beginNight(); else start(); }
+  else if (ev.key === 'f' || ev.key === 'F') toggleSpeed();
+  else if (ev.key === 'Escape') { state.placing = null; state.selected = 0; render(); }
+  else if (ev.key === 'u' || ev.key === 'U') upgrade();
 });
 
 // Tooltips: any element with data-tip (HTML allowed).
@@ -106,27 +198,29 @@ document.addEventListener('mousemove', (ev) => {
   tip.style.top = `${Math.min(window.innerHeight - tip.offsetHeight - 8, ev.clientY + 16)}px`;
 });
 
-// Whole-number scale for the canvas so pixels stay square.
+// The map keeps 16:9 and fills the space it has.
 function fit() {
-  const wide = window.innerWidth > 1060;
-  const avail = wide ? window.innerWidth - 32 - 14 - 420 : window.innerWidth - 40;
-  const availH = window.innerHeight - 70 - 140;
-  const s = Math.max(1, Math.min(4, Math.floor(avail / W), Math.max(2, Math.floor(availH / H))));
-  document.documentElement.style.setProperty('--s', s);
-  scene.scale = s;
+  const wide = window.innerWidth > 1100;
+  const availW = wide ? window.innerWidth - 40 - 18 - 340 : window.innerWidth - 40;
+  const availH = window.innerHeight - 64 - 32 - 110 - 20;
+  let w = Math.min(availW, Math.max(560, (availH * 16) / 9), 1280);
+  w = Math.max(320, Math.floor(w));
+  const h = Math.round((w * 9) / 16);
+  stage.style.width = `${w}px`;
+  stage.style.height = `${h}px`;
+  scene.resize(w, h);
 }
 
-$('lanes').innerHTML = Array.from({ length: RULES.lanes }, (_, i) => `<button class="btn lane" data-lane="${i}">SMACK<kbd>${i + 1}</kbd></button>`).join('');
-const sprites = await loadSprites(['slime', 'heart', 'coin', 'grass', 'tree']);
+const scene = new Scene($('scene'), $('floaters'));
 await document.fonts.ready;
-const scene = new Scene($('scene'), sprites, $('floaters'));
+ui.buildCards();
 fit();
 window.addEventListener('resize', fit);
 render();
-modal(`<div class="hero-row"><img src="assets/sprites/slime.png" class="px" alt=""></div><h1>SLIME<br>SMACK</h1>
-  <p>Smack the slime's lane before it escapes.</p><button class="btn gold fight" data-act="start">PLAY</button>`);
+ui.titleScreen(state.best);
+audio.phase('title');
 requestAnimationFrame(frame);
 
 // Hooks for the browser smoke test (tests/smoke.mjs). Keep these.
-window.__pw = { state, start, smack };
+window.__pw = { state, start, pick, clickTile, beginNight, upgrade, sell, world: WORLD };
 document.body.dataset.ready = '1';
