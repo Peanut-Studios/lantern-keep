@@ -1,5 +1,6 @@
-// Browser smoke test: serves the game, lets the playtest bot play a whole game
-// through real clicks, fails on any script error, and saves screenshots.
+// Browser smoke test: serves the game, lets the playtest bot play a whole run
+// through real clicks (build cards, map tiles, upgrade and night buttons), fails on any
+// script error, and saves screenshots.
 // Run: node tests/smoke.mjs [dir]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const server = await serve(dir);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -20,30 +21,74 @@ page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
+// Click the centre of map tile (c, r) on the real canvas.
+async function clickTile(c, r) {
+  const box = await page.locator('#scene').boundingBox();
+  const W = await page.evaluate(() => window.__pw.world);
+  const x = box.x + ((c * W.tile + W.tile / 2) / W.w) * box.width;
+  const y = box.y + ((W.top + r * W.tile + W.tile / 2) / W.h) * box.height;
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y);
+}
+
 try {
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&turbo=5`);
   await page.waitForSelector('body[data-ready="1"]', { timeout: 15000 });
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/1-title.png` });
-  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); });
+  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
   await page.click('[data-act="start"]');
-  // SAMPLE: the bot watches the game state and clicks the real lane buttons.
-  let shot = false;
-  for (let i = 0; i < 4000; i++) {
-    const s = await page.evaluate(() => ({ phase: window.__pw.state.phase, score: window.__pw.state.game.score }));
+  await page.waitForTimeout(300);
+
+  let builds = 0; let ups = 0; let nights = 0;
+  const shots = { dusk: false, place: false, night: false, boss: false };
+  for (let i = 0; i < 6000; i++) {
+    const s = await page.evaluate(() => {
+      const g = window.__pw.state.game;
+      const dt = g.elapsed - window.__last; window.__last = g.elapsed;
+      return { phase: window.__pw.state.phase, gphase: g.phase, night: g.night, act: window.__bot.decide(g, Math.max(dt, 0.05)), boss: g.monsters.some((m) => m.kind === 'king'), monsters: g.monsters.length, pieces: g.pieces.length };
+    });
     if (s.phase !== 'play') break;
-    const act = await page.evaluate(() => window.__bot.decide(window.__pw.state.game, 0.05));
-    if (act) await page.click(`[data-lane="${act.lane}"]`);
-    if (!shot && s.score >= 5) { await page.screenshot({ path: `${OUT}/2-play.png` }); shot = true; }
-    await page.waitForTimeout(30);
+    const act = s.act;
+    if (act && act.type === 'build') {
+      const placing = await page.evaluate(() => window.__pw.state.placing);
+      if (placing !== act.kind) await page.click(`[data-build="${act.kind}"]`);
+      if (!shots.place && s.pieces >= 3) {
+        const box = await page.locator('#scene').boundingBox();
+        await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
+        await page.waitForTimeout(150);
+        await page.screenshot({ path: `${OUT}/2-placing.png` }); shots.place = true;
+      }
+      await clickTile(act.c, act.r);
+      builds++;
+    } else if (act && act.type === 'upgrade') {
+      const p = await page.evaluate((id) => { const q = window.__pw.state.game.piece(id); return q && { c: q.c, r: q.r }; }, act.id);
+      if (p) {
+        await page.keyboard.press('Escape');
+        await clickTile(p.c, p.r);
+        await page.click('[data-act="upgrade"]');
+        ups++;
+      }
+    } else if (act && act.type === 'night') {
+      await page.click('#nightBtn');
+      nights++;
+    }
+    if (!shots.night && s.gphase === 'night' && s.night >= 2 && s.monsters >= 6) { await page.waitForTimeout(100); await page.screenshot({ path: `${OUT}/3-night.png` }); shots.night = true; }
+    if (!shots.dusk && s.gphase === 'dusk' && s.night >= 3) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/4-dusk.png` }); shots.dusk = true; }
+    if (!shots.boss && s.boss) { await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
+    await page.waitForTimeout(25);
   }
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${OUT}/3-over.png` });
-  const score = await page.evaluate(() => window.__pw.state.game.score);
-  console.log(`smoke: score ${score}`);
-  check((await page.evaluate(() => window.__pw.state.phase)) === 'over', 'the bot plays a whole game by clicking the real page');
-  check(score >= 5, 'the bot scores in the browser');
-  check(await page.isVisible('#modal.on [data-act="start"]'), 'the game over screen offers a new game');
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: `${OUT}/6-over.png` });
+  const end = await page.evaluate(() => { const g = window.__pw.state.game; return { phase: window.__pw.state.phase, won: g.won, night: g.night, kills: g.kills, score: g.score, pieces: g.pieces.length }; });
+  console.log(`smoke: ${JSON.stringify(end)} builds=${builds} upgrades=${ups} nights started=${nights}`);
+  check(end.phase === 'over', 'the bot plays a whole run by clicking the real page');
+  check(builds >= 8 && end.pieces >= 6, `the bot builds through the cards and the map (${builds} builds)`);
+  check(end.kills >= 30, `towers kill monsters in the browser (${end.kills})`);
+  check(await page.isVisible('#modal.on [data-act="start"]'), 'the end screen offers a new run');
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/7-narrow.png`, fullPage: true });
 } catch (e) {
   failures.push(String(e));
   console.log(`FAIL ${e}`);
