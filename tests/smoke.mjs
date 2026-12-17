@@ -1,6 +1,6 @@
-// Browser smoke test: serves the game, lets the playtest bot play a whole run
-// through real clicks (build cards, map tiles, upgrade and night buttons), fails on any
-// script error, and saves screenshots.
+// Browser smoke test: serves the game, lets the playtest bot play a whole run through real
+// clicks (belt cards, then the tower site on the 3D board; drag and drop; right click to trash;
+// the next-wave button), fails on any script error, and saves screenshots.
 // Run: node tests/smoke.mjs [dir]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,111 +12,150 @@ const OUT = process.env.SCREENS || 'build/screens'; // SCREENS=dir keeps paralle
 fs.mkdirSync(OUT, { recursive: true });
 
 const server = await serve(dir);
-const browser = await chromium.launch();
+// WebGL in headless Chromium runs on SwiftShader (software).
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels/.test(m.text())) errors.push(m.text()); });
 page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+const st = (fn, arg) => page.evaluate(fn, arg);
 
-// Click the centre of map tile (c, r) on the real canvas.
-async function clickTile(c, r) {
-  const box = await page.locator('#scene').boundingBox();
-  const W = await page.evaluate(() => window.__pw.world);
-  const x = box.x + ((c * W.tile + W.tile / 2) / W.w) * box.width;
-  const y = box.y + ((W.top + r * W.tile + W.tile / 2) / W.h) * box.height;
-  await page.mouse.move(x, y);
-  await page.mouse.click(x, y);
+// Click the real canvas where the scene's own picking says `site` is.
+async function clickSite(site) {
+  const p = await st((s) => window.__pw.siteClickPoint(s), site);
+  if (!p) return false;
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.click(p.x, p.y);
+  return true;
+}
+const card = (slot) => page.locator(`#beltTrack .card[data-slot="${slot}"]:not(.leaving)`);
+// Click a belt card where it is right now (cards slide along the belt, so no waiting for them to settle).
+async function clickCard(slot, button = 'left') {
+  const b = await card(slot).boundingBox({ timeout: 1500 }).catch(() => null);
+  if (!b) return false;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button });
+  return true;
 }
 
 try {
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&turbo=8`);
-  await page.waitForSelector('body[data-ready="1"]', { timeout: 15000 });
-  await page.waitForTimeout(500);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242`); // real speed for the scripted checks
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
+  await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/1-title.png` });
+  check(await page.isVisible('#modal.on [data-act="start"]'), 'the title screen shows a Play button');
   await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
   await page.click('[data-act="start"]');
-  await page.waitForTimeout(300);
-  const cards = await page.locator('[data-build]').count();
-  check(cards === 5, `all 5 build cards are on the bar (${cards})`);
+  await page.waitForTimeout(400);
+  const n0 = await page.locator('#beltTrack .card:not(.leaving)').count();
+  check(n0 >= 3, `the belt starts with at least 3 floor cards (${n0})`);
+
   // Pause: the clock stops while paused.
   await page.keyboard.press('p');
-  const t0 = await page.evaluate(() => window.__pw.state.game.elapsed);
+  const t0 = await st(() => window.__pw.state.game.elapsed);
   await page.waitForTimeout(500);
-  const t1 = await page.evaluate(() => window.__pw.state.game.elapsed);
-  check(await page.evaluate(() => window.__pw.state.paused) && t1 === t0, 'pausing stops the clock');
+  const t1 = await st(() => window.__pw.state.game.elapsed);
+  check(await st(() => window.__pw.state.paused) && t1 === t0, 'pausing stops the clock');
   await page.keyboard.press('p');
+  await page.waitForTimeout(300);
 
-  let builds = 0; let ups = 0; let nights = 0; let blessed = 0;
-  const shots = { dusk: false, place: false, night: false, boss: false, bless: false };
-  for (let i = 0; i < 6000; i++) {
-    const s = await page.evaluate(() => {
+  // Click a card, hover a site: the ghost preview and the site tag show. Then click to place.
+  // Use the newest card: the oldest falls off when the belt is full. The belt keeps sliding at test
+  // speed, so retry like a player would if a card moved under the pointer.
+  const newest = () => st(() => window.__pw.state.game.conveyor.length - 1);
+  let slot = -1;
+  for (let i = 0; i < 6; i++) {
+    slot = await newest();
+    await clickCard(slot);
+    if ((await st(() => window.__pw.state.pick)) === slot) break;
+    await page.keyboard.press('Escape');
+  }
+  check(await st(() => window.__pw.state.pick) >= 0, 'clicking a card picks it up');
+  const p0 = await st(() => window.__pw.siteClickPoint(0));
+  await page.mouse.move(p0.x, p0.y);
+  await page.waitForTimeout(250);
+  check(await st(() => !!window.__pw.scene.ghost && window.__pw.scene.ghost.site === 0), 'hovering a site shows the ghost stack');
+  check(await page.isVisible('#siteTag.on'), 'the site tag explains the drop');
+  await page.screenshot({ path: `${OUT}/2-placing.png` });
+  await page.mouse.click(p0.x, p0.y);
+  check(await st(() => window.__pw.state.game.towers[0].floors.length) === 1, 'clicking the site stacks the floor there');
+
+  // Drag and drop the newest card onto site 1.
+  const box = await card(await newest()).boundingBox();
+  const p1 = await st(() => window.__pw.siteClickPoint(1));
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y - 40, { steps: 4 });
+  await page.mouse.move(p1.x, p1.y, { steps: 6 });
+  await page.mouse.up();
+  check(await st(() => window.__pw.state.game.towers[1].floors.length) === 1, 'drag and drop stacks a floor');
+
+  // Right click trashes a card.
+  const before = await st(() => window.__pw.state.game.conveyor.length);
+  if (before) {
+    await clickCard(0, 'right');
+    check(await st(() => window.__pw.state.game.conveyor.length) === before - 1, 'right click on a card trashes it');
+  }
+  // The next-wave button calls the wave early.
+  await page.click('#waveBtn');
+  check(await st(() => window.__pw.state.game.phase) === 'wave', 'the next-wave button starts the wave early');
+
+  // The bot plays a whole run at 4x speed.
+  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&turbo=4`);
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
+  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
+  await page.click('[data-act="start"]');
+
+  let drops = 0; let trashes = 0;
+  const shots = { wave: false, boss: false, inspect: false };
+  for (let i = 0; i < 8000; i++) {
+    const s = await st(() => {
       const g = window.__pw.state.game;
       const dt = g.elapsed - window.__last; window.__last = g.elapsed;
-      return { phase: window.__pw.state.phase, gphase: g.phase, night: g.night, act: window.__bot.decide(g, Math.max(dt, 0.05)), boss: g.monsters.some((m) => m.kind === 'king'), monsters: g.monsters.length, pieces: g.pieces.length };
+      const act = window.__bot.decide(g, Math.max(dt, 0.02));
+      return { phase: window.__pw.state.phase, gphase: g.phase, wave: g.waveNo, act, boss: g.monsters.some((m) => m.kind === 'mothership'), monsters: g.monsters.length, pick: window.__pw.state.pick };
     });
     if (s.phase !== 'play') break;
     const act = s.act;
-    if (act && act.type === 'build') {
-      const placing = await page.evaluate(() => window.__pw.state.placing);
-      if (placing !== act.kind) await page.click(`[data-build="${act.kind}"]`);
-      if (!shots.place && s.pieces >= 3) {
-        const box = await page.locator('#scene').boundingBox();
-        await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
-        await page.waitForTimeout(150);
-        await page.screenshot({ path: `${OUT}/2-placing.png` }); shots.place = true;
-      }
-      await clickTile(act.c, act.r);
-      builds++;
-    } else if (act && act.type === 'upgrade') {
-      const p = await page.evaluate((id) => { const q = window.__pw.state.game.piece(id); return q && { c: q.c, r: q.r }; }, act.id);
-      if (p) {
-        await page.keyboard.press('Escape');
-        await clickTile(p.c, p.r);
-        // The run can end between the bot's decision and this click; then there is nothing to upgrade.
-        if ((await page.evaluate(() => window.__pw.state.phase)) !== 'play') break;
-        // The inspector redraws as gold and moths change; fall back to the U key if the button moved under the click.
-        try { await page.click('[data-act="upgrade"]', { timeout: 1500 }); } catch { await page.keyboard.press('u'); }
-        ups++;
-      }
-    } else if (act && act.type === 'choose') {
-      const sel = `[data-bless="${act.id}"]`;
-      await page.waitForSelector(sel, { state: 'visible', timeout: 5000 });
-      await page.waitForTimeout(350);
-      if (!shots.bless) { await page.screenshot({ path: `${OUT}/4b-blessing.png` }); shots.bless = true; }
-      await page.click(sel);
-      blessed++;
-    } else if (act && act.type === 'night') {
-      await page.click('#nightBtn');
-      nights++;
+    if (act && act.type === 'place') {
+      if (s.pick !== act.slot && !(await clickCard(act.slot))) continue;
+      if ((await st(() => window.__pw.state.pick)) !== act.slot) continue;
+      if (await clickSite(act.site)) drops++;
+    } else if (act && act.type === 'trash') {
+      if (await clickCard(act.slot, 'right')) trashes++;
     }
-    if (!shots.night && s.gphase === 'night' && s.night >= 2 && s.monsters >= 6) { await page.waitForTimeout(100); await page.screenshot({ path: `${OUT}/3-night.png` }); shots.night = true; }
-    if (!shots.dusk && s.gphase === 'dusk' && s.night >= 3) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/4-dusk.png` }); shots.dusk = true; }
-    if (!shots.boss && s.boss) { await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
-    await page.waitForTimeout(25);
+    if (!shots.wave && s.gphase === 'wave' && s.wave >= 4 && s.monsters >= 8) { await page.screenshot({ path: `${OUT}/3-wave.png` }); shots.wave = true; }
+    if (!shots.inspect && s.wave >= 6 && s.gphase === 'break') {
+      const p = await st(() => { const g = window.__pw.state.game; const t = g.towers.reduce((a, b) => (b.floors.length > a.floors.length ? b : a)); return window.__pw.siteClickPoint(t.site); });
+      if (p) { await page.keyboard.press('Escape'); await page.mouse.move(p.x, p.y); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/4-inspect.png` }); shots.inspect = true; }
+    }
+    if (!shots.boss && s.boss) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
   }
-  await page.waitForTimeout(2200);
+  await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/6-over.png` });
-  const end = await page.evaluate(() => { const g = window.__pw.state.game; return { phase: window.__pw.state.phase, won: g.won, night: g.night, kills: g.kills, score: g.score, pieces: g.pieces.length, blessings: (g.blessings || []).length }; });
-  console.log(`smoke: ${JSON.stringify(end)} builds=${builds} upgrades=${ups} nights started=${nights}`);
-  check(blessed >= 1 && end.blessings >= 1, `blessings are offered and taken by clicking (${blessed})`);
+  const end = await st(() => { const g = window.__pw.state.game; return { phase: window.__pw.state.phase, won: g.won, wave: g.wave, kills: g.kills, fusions: g.fusions, score: g.score, floors: g.towers.reduce((a, t) => a + t.floors.length, 0), hearts: g.hearts }; });
+  console.log(`smoke: ${JSON.stringify(end)} drops=${drops} trashes=${trashes}`);
   check(end.phase === 'over', 'the bot plays a whole run by clicking the real page');
-  check(builds >= 8 && end.pieces >= 6, `the bot builds through the cards and the map (${builds} builds)`);
-  check(end.kills >= 30, `towers kill monsters in the browser (${end.kills})`);
-  check(await page.isVisible('#modal.on [data-act="start"]'), 'the end screen offers a new run');
+  check(drops >= 25, `the bot stacks floors through the belt and the board (${drops} drops)`);
+  check(end.fusions >= 3, `floors fuse in the browser (${end.fusions})`);
+  check(end.kills >= 60, `towers kill saucers in the browser (${end.kills})`);
+  check(await page.isVisible('#modal.on [data-act="restart"]'), 'the end screen offers a new run');
+  await page.click('[data-act="restart"]');
+  await page.waitForTimeout(400);
+  check(await st(() => window.__pw.state.phase === 'play' && window.__pw.state.game.wave === 0), 'Play again starts a fresh run');
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/8-1280x720.png` });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/7-1280x720.png` });
   await page.setViewportSize({ width: 900, height: 1000 });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/7-narrow.png`, fullPage: true });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/8-narrow.png`, fullPage: true });
 } catch (e) {
   failures.push(String(e));
   console.log(`FAIL ${e}`);
 }
-check(errors.length === 0, `no script errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+check(errors.length === 0, `no script errors${errors.length ? `: ${errors.slice(0, 5).join(' | ')}` : ''}`);
 await browser.close();
 server.close();
 if (failures.length) { console.log('SMOKE FAIL'); process.exit(1); }

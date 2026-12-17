@@ -160,9 +160,9 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 /* wave list */
 .foes { display: flex; flex-direction: column; gap: 5px; }
 .foe { display: grid; grid-template-columns: 34px auto 1fr; align-items: center; gap: 8px; padding: 3px 8px 3px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; font-size: 14.5px; }
-.foe svg { width: 34px; height: 34px; }
+.foe svg, .foe img { width: 34px; height: 34px; }
 .foe b { font: 600 17px/1 var(--head); }
-.foe .tags { justify-self: end; display: flex; gap: 4px; }
+.foe .tags { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .foe .tag { font: 800 10.5px/1 var(--body); text-transform: uppercase; letter-spacing: .04em; padding: 3px 6px; border-radius: 6px; background: var(--skylite); }
 .foe .tag.bad { background: var(--berry); color: #fff; }
 .foe.boss { background: #f1e6ff; border-color: var(--ink); }
@@ -211,14 +211,14 @@ body.paused .belt-track, body.over .belt-track { animation-play-state: paused; }
 .card:active { cursor: grabbing; }
 .card.picked { transform: translateY(-14px) rotate(-2deg); box-shadow: 0 0 0 4px var(--gold), 0 12px 0 var(--ink), 0 18px 24px rgba(0,0,0,.3); z-index: 3; }
 .belt.has-pick .card:not(.picked) { opacity: .78; }
-.card.entering { transition: none; }
+.card.entering { transition: none; opacity: 0; transform: scale(.6); }
 .card .thumb {
-  width: calc(var(--beltrow) - 62px); height: calc(var(--beltrow) - 62px); max-width: 92px; max-height: 92px; border-radius: 12px; display: grid; place-items: center;
+  width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 35%, #fff 0, var(--tint, var(--skylite)) 75%); border: 2px solid var(--ink);
 }
 .card .thumb img { width: 92%; height: 92%; object-fit: contain; filter: drop-shadow(0 3px 2px rgba(0,0,0,.2)); }
 .card .txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.card .nm { font: 600 19px/1 var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .nm { font: 600 18px/1 var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .st { font: 800 12.5px/1.2 var(--body); color: var(--ink2); }
 .card .st b { color: var(--ink); font-weight: 900; }
 .card .role { align-self: flex-start; font: 800 10.5px/1 var(--body); text-transform: uppercase; letter-spacing: .05em; padding: 3px 6px; border-radius: 6px; background: var(--accent); color: #fff; border: 1.5px solid var(--ink); }
@@ -386,7 +386,7 @@ body.paused .belt-track, body.over .belt-track { animation-play-state: paused; }
 .step .art .plus { font: 700 22px/1 var(--head); align-self: center; color: var(--ink2); }
 .step b { display: block; font: 600 19px/1.1 var(--head); margin-bottom: 4px; }
 .step span { display: block; font-size: 14.5px; color: var(--ink2); line-height: 1.25; }
-.best-line { margin-top: 18px; font-size: 15px; color: var(--ink2); }
+.modal-card .best-line { margin: 22px 0 0; font-size: 15px; color: var(--ink2); }
 .best-line b { font-family: var(--head); color: var(--ink); }
 .modal-card.title { width: min(760px, 100%); }
 

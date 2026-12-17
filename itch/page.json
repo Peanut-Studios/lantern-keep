@@ -1,17 +1,17 @@
 {
-  "tagline": "A tower defense where your towers only shoot what your lanterns light",
+  "tagline": "Stack floors into towers, fuse the matching ones, hold the keep",
   "genre": "strategy",
   "tags": [
     "tower-defense",
-    "fantasy",
-    "medieval",
-    "dark-fantasy",
-    "hand-drawn",
+    "3d",
+    "low-poly",
+    "cute",
+    "aliens",
     "boss-battle",
-    "atmospheric",
+    "fast-paced",
     "singleplayer",
     "mouse-only",
-    "2d"
+    "short"
   ],
-  "description": "Night falls on your keep. Monsters walk the winding road to your gate, and your towers can only shoot what your lanterns light.\n\nPlace lanterns to light the road, then archers, mages, bell towers and braziers to fight inside that light. Shades race through the dark, moths dim your lanterns, and the Moth Queen and the Bone King wait on nights 5 and 10. Between nights, spend gold and choose Blessings to shape your defense.\n\n## How to play\n- Pick a piece (keys 1 to 5) and click a free tile to build\n- Click a built piece to upgrade (U) or sell it\n- Space begins the night, F toggles double speed\n- Survive 10 nights to win (about 5 to 7 minutes)"
+  "description": "Floors roll in on a conveyor belt. Stack them into towers before the saucers reach your keep.\n\nEvery floor is its own weapon: ballistas, cannons and catapults. The taller a tower, the further it reaches. Drop a floor onto an identical floor and they fuse into a stronger one, so every drop is a choice between height and power. Crystals boost their neighbours, and a roof adds range but seals the tower for good. Zapper saucers shoot the top floor off your tallest tower, and wave 10 brings the Mothership.\n\n## How to play\n- Click a floor on the belt (keys 1 to 4), then a stone site on the board. Drag and drop works too.\n- Right click or X trashes a floor. The belt holds 4: a new arrival pushes the oldest off.\n- N calls the next wave early for bonus points. F toggles double speed, P pauses.\n- Survive 10 waves to win (about 5 minutes)."
 }
