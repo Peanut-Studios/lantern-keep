@@ -102,19 +102,21 @@ try {
   await page.click('#waveBtn');
   check(await st(() => window.__pw.state.game.phase) === 'wave', 'the next-wave button starts the wave early');
 
-  // The bot plays a whole run at 4x speed.
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&turbo=4`);
+  // The bot plays a whole run. The test moves the game clock itself (?manual), a quarter second per
+  // look, so slow software GL on CI plays the same run as a fast machine; every action is a real click.
+  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&manual`);
   await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
   await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
   await page.click('[data-act="start"]');
 
   let drops = 0; let trashes = 0;
   const shots = { wave: false, boss: false, inspect: false };
-  for (let i = 0; i < 8000; i++) {
+  const deadline = Date.now() + 15 * 60 * 1000;
+  while (Date.now() < deadline) {
     const s = await st(() => {
+      window.__pw.advance(0.25);
       const g = window.__pw.state.game;
-      const dt = g.elapsed - window.__last; window.__last = g.elapsed;
-      const act = window.__bot.decide(g, Math.max(dt, 0.02));
+      const act = window.__bot.decide(g, 0.25);
       return { phase: window.__pw.state.phase, gphase: g.phase, wave: g.waveNo, act, boss: g.monsters.some((m) => m.kind === 'mothership'), monsters: g.monsters.length, pick: window.__pw.state.pick };
     });
     if (s.phase !== 'play') break;
@@ -131,7 +133,7 @@ try {
       const p = await st(() => { const g = window.__pw.state.game; const t = g.towers.reduce((a, b) => (b.floors.length > a.floors.length ? b : a)); return window.__pw.siteClickPoint(t.site); });
       if (p) { await page.keyboard.press('Escape'); await page.mouse.move(p.x, p.y); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/4-inspect.png` }); shots.inspect = true; }
     }
-    if (!shots.boss && s.boss) { await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
+    if (!shots.boss && s.boss) { await st(() => window.__pw.advance(3)); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
   }
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/6-over.png` });

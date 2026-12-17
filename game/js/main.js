@@ -9,7 +9,10 @@ const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
 const params = new URLSearchParams(location.search);
 const BEST_KEY = 'stack-up.best';
-const turbo = Number(params.get('turbo')) || 1; // test hook: extra speed for the smoke test
+const turbo = Number(params.get('turbo')) || 1; // test hook: extra speed
+// Test hook: with ?manual the clock only moves when the smoke test calls __pw.advance(), so a slow
+// software-GL machine plays the same run as a fast one (the bot still acts through real clicks).
+const manual = params.has('manual');
 let best = 0;
 try { best = Number(localStorage.getItem(BEST_KEY) || 0); } catch { /* private mode */ }
 
@@ -161,10 +164,12 @@ function renderPage() {
 
 let lastT = performance.now(); let acc = 0; let lastTick = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  // Slow machines (and the software-GL smoke test) get fewer frames: in turbo test mode let one frame
+  // carry more game time so a whole run still fits.
+  const dt = Math.min(turbo > 1 ? 0.5 : 0.1, (now - lastT) / 1000); lastT = now;
   const g = state.game;
   let sdt = 0;
-  if (state.phase === 'play' && !state.paused) {
+  if (state.phase === 'play' && !state.paused && !manual) {
     sdt = dt * state.speed;
     acc += sdt * turbo;
     let n = 0;
@@ -175,7 +180,7 @@ function frame(now) {
       if (g.over) { acc = 0; break; }
     }
     if (g.phase === 'break' && Math.ceil(g.breakT) !== lastTick) { lastTick = Math.ceil(g.breakT); if (lastTick <= 3 && lastTick > 0) audio.ui('tick'); }
-  } else if (state.phase === 'over') sdt = dt; // let the last effects play out
+  } else if (state.phase === 'over' || manual) sdt = dt; // let effects play out
   scene.update(sdt, g);
   scene.render(g);
   renderPage();
@@ -278,6 +283,15 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.phase === 'play' && !state.paused && turbo === 1) setPause(true); });
 window.addEventListener('resize', fit);
 
+// Test hook: move the game clock by `sec` seconds now, then sync the board and the page.
+function advance(sec) {
+  const g = state.game;
+  if (state.phase !== 'play' || state.paused) return;
+  for (let t = 0; t < sec - 1e-9 && !g.over; t += STEP) { g.step(STEP); if (g.events.length) feed(g.events); }
+  scene.update(0, g);
+  renderPage();
+}
+
 // A screen point (client px) that really picks `site`: the smoke test clicks there with the mouse.
 function siteClickPoint(site) {
   const t = state.game.towers[site];
@@ -301,6 +315,6 @@ await scene.load();
 fit();
 ui.renderSound(audio.muted, audio.volume);
 ui.titleScreen(state.best);
-window.__pw = { state, start, pickSlot, placeAt, trashSlot, callWave, togglePause, setPause, siteClickPoint, scene, fit };
+window.__pw = { state, start, advance, pickSlot, placeAt, trashSlot, callWave, togglePause, setPause, siteClickPoint, scene, fit };
 document.body.dataset.ready = '1';
 requestAnimationFrame(frame);
