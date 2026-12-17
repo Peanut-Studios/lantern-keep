@@ -1,0 +1,17 @@
+{
+  "tagline": "A tower defense where your towers only shoot what your lanterns light",
+  "genre": "strategy",
+  "tags": [
+    "tower-defense",
+    "fantasy",
+    "medieval",
+    "dark-fantasy",
+    "hand-drawn",
+    "boss-battle",
+    "atmospheric",
+    "singleplayer",
+    "mouse-only",
+    "2d"
+  ],
+  "description": "Night falls on your keep. Monsters walk the winding road to your gate, and your towers can only shoot what your lanterns light.\n\nPlace lanterns to light the road, then archers, mages, bell towers and braziers to fight inside that light. Shades race through the dark, moths dim your lanterns, and the Moth Queen and the Bone King wait on nights 5 and 10. Between nights, spend gold and choose Blessings to shape your defense.\n\n## How to play\n- Pick a piece (keys 1 to 5) and click a free tile to build\n- Click a built piece to upgrade (U) or sell it\n- Space begins the night, F toggles double speed\n- Survive 10 nights to win (about 5 to 7 minutes)"
+}
