@@ -3,19 +3,19 @@
 This repo is one small game made from the studio web template (`MiBingy/web-game-template`). Read `GAME.md` first: it is the design and the scope.
 
 ## Scope (jam rules)
-- One core mechanic, one screen. z lifted the size limit for this game (see `GAME.md`): a run is 10 nights.
+- One core mechanic, one screen. z lifted the size limit for this game (see `GAME.md`): a run is 10 waves.
 - Cut features before cutting polish. If it is not in `GAME.md`, it is out of scope.
 
 ## Stack and layout
 - Plain JavaScript ES modules, HTML and CSS. No bundler, no framework, no build step: `game/` is the web build.
 - `game/index.html` the page, `game/css/style.css` the interface, `game/js/` code, `game/assets/` sprites and fonts, `tests/` the playtest, `tools/` scripts.
-- Keep the rules pure and runnable in Node (`data.js`, `logic.js`: no DOM). Drawing lives in `scene.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
+- Keep the rules pure and runnable in Node (`data.js`, `logic.js`: no DOM). Drawing lives in `scene3d.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
-## Look (this game: hand-painted storybook, NOT pixel art)
-- z asked for each game to have its own style. Lantern Keep is a warm storybook night: soft gradients, rounded vector shapes with dark ink outlines, glowing lantern light against a deep blue night. Drawn in code on a full-resolution canvas (world 960x540, backing store at device pixels) and in SVG. No pixel art, no `image-rendering: pixelated`.
-- The interface is crisp HTML and CSS: parchment panels, amber/brass buttons, Fredoka for headings and buttons, Nunito for text, toasts, tooltips, modals, small animations. The quality bar is still the Relic Road artifact.
-- Colors: the `:root` variables in `style.css`, plus `THEME` in `data.js`.
+## Look (this game: toy-like low-poly 3D, NOT pixel art)
+- z asked for each game to have its own style. This repo is now "Stack Up" (v3, 2026-12-17; the repo and itch slug keep the name lantern-keep): a bright, toy-like low-poly 3D diorama rendered with three.js (`game/vendor/three`) from Kenney's CC0 Tower Defense Kit models (`game/assets/models`). No pixel art. Weapons and saucers must face their targets (model forward is -z; see `scene3d.js`).
+- The interface is crisp HTML and CSS: chunky cream panels with thick ink outlines, sky and grass colors, Fredoka for headings and buttons, Nunito for text, toasts, tooltips, modals, small animations. The quality bar is still the Relic Road artifact.
+- Colors: the `:root` variables in `style.css`, plus the scene colors in `scene3d.js`.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
 
 ## Done means
