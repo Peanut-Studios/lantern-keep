@@ -41,29 +41,32 @@ async function clickCard(slot, button = 'left') {
 }
 
 try {
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242`); // real speed for the scripted checks
+  // Every check moves the game clock itself (?manual): slow software GL on CI then plays exactly the
+  // same game as a fast machine, and every action is still a real click on the page.
+  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&manual`);
   await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/1-title.png` });
   check(await page.isVisible('#modal.on [data-act="start"]'), 'the title screen shows a Play button');
-  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
   await page.click('[data-act="start"]');
-  await page.waitForTimeout(400);
+  await st(() => window.__pw.advance(0.05));
+  await page.waitForTimeout(700); // cards slide in from the hopper
   const n0 = await page.locator('#beltTrack .card:not(.leaving)').count();
   check(n0 >= 3, `the belt starts with at least 3 floor cards (${n0})`);
 
   // Pause: the clock stops while paused.
   await page.keyboard.press('p');
   const t0 = await st(() => window.__pw.state.game.elapsed);
-  await page.waitForTimeout(500);
+  await st(() => window.__pw.advance(1));
   const t1 = await st(() => window.__pw.state.game.elapsed);
   check(await st(() => window.__pw.state.paused) && t1 === t0, 'pausing stops the clock');
   await page.keyboard.press('p');
+  await page.waitForFunction(() => !document.body.classList.contains('paused'), null, { timeout: 10000 });
   await page.waitForTimeout(300);
 
   // Click a card, hover a site: the ghost preview and the site tag show. Then click to place.
-  // Use the newest card: the oldest falls off when the belt is full. The belt keeps sliding at test
-  // speed, so retry like a player would if a card moved under the pointer.
+  // Use the newest card: the oldest falls off when the belt is full. Retry like a player would if a
+  // card moved under the pointer.
   const newest = () => st(() => window.__pw.state.game.conveyor.length - 1);
   let slot = -1;
   for (let i = 0; i < 6; i++) {
@@ -75,26 +78,29 @@ try {
   check(await st(() => window.__pw.state.pick) >= 0, 'clicking a card picks it up');
   const p0 = await st(() => window.__pw.siteClickPoint(0));
   await page.mouse.move(p0.x, p0.y);
-  await page.waitForTimeout(250);
-  check(await st(() => !!window.__pw.scene.ghost && window.__pw.scene.ghost.site === 0), 'hovering a site shows the ghost stack');
-  check(await page.isVisible('#siteTag.on'), 'the site tag explains the drop');
+  const ghost = await page.waitForFunction(() => !!window.__pw.scene.ghost && window.__pw.scene.ghost.site === 0, null, { timeout: 10000 }).then(() => true, () => false);
+  check(ghost, 'hovering a site shows the ghost stack');
+  check(await page.waitForSelector('#siteTag.on', { timeout: 10000 }).then(() => true, () => false), 'the site tag explains the drop');
   await page.screenshot({ path: `${OUT}/2-placing.png` });
   await page.mouse.click(p0.x, p0.y);
   check(await st(() => window.__pw.state.game.towers[0].floors.length) === 1, 'clicking the site stacks the floor there');
 
   // Drag and drop the newest card onto site 1.
+  await page.waitForTimeout(600); // let the belt settle after the drop
   const box = await card(await newest()).boundingBox();
   const p1 = await st(() => window.__pw.siteClickPoint(1));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 40, box.y - 40, { steps: 4 });
   await page.mouse.move(p1.x, p1.y, { steps: 6 });
+  await page.waitForTimeout(200);
   await page.mouse.up();
   check(await st(() => window.__pw.state.game.towers[1].floors.length) === 1, 'drag and drop stacks a floor');
 
   // Right click trashes a card.
   const before = await st(() => window.__pw.state.game.conveyor.length);
   if (before) {
+    await page.waitForTimeout(600);
     await clickCard(0, 'right');
     check(await st(() => window.__pw.state.game.conveyor.length) === before - 1, 'right click on a card trashes it');
   }
