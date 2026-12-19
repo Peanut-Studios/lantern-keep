@@ -87,11 +87,13 @@ function checkActions() {
 function checkWaves() {
   let g = fresh();
   check(g.phase === 'break', 'the run starts with a short break');
-  run(g, RULES.firstBreak + 0.2);
-  check(g.phase === 'wave', 'wave 1 starts by itself');
-  g = fresh(); const c = g.chips;
-  const bonus = g.callWave();
-  check(g.phase === 'wave' && bonus > 0 && g.chips === c + bonus, 'calling the wave early pays chips');
+  run(g, 120);
+  check(g.phase === 'break' && !g.monsters.length, 'the next wave waits for the player (no timer)');
+  check(g.callWave() && g.phase === 'wave' && !g.callWave(), 'starting the wave works once');
+  g = fresh(); g.callWave(); run(g, 3);
+  const firstGap = RULES.spawnGap(1);
+  check(firstGap >= 0.9 && RULES.spawnGap(15) >= 0.5, `monsters in a wave come about a second apart (${firstGap.toFixed(2)} s at first)`);
+  check(g.monsters.length <= 4, `a wave does not flood the table at once (${g.monsters.length} out after 3 s)`);
   g = fresh(); g.startWave();
   const leaks = collect(g, 200, 'leak');
   check(leaks.length > 0 && g.hearts === RULES.hearts - leaks.length, 'every monster that gets round the table costs a heart');
@@ -171,7 +173,7 @@ function checkBot() {
   const one = playOne(4242, 'smart');
   console.log(`bot: ${JSON.stringify(one)}`);
   check(one.wave >= 1, 'the run ends');
-  const idle = new Game(7); run(idle, 900);
+  const idle = new Game(7); for (let i = 0; i < 900 / STEP && !idle.over; i++) { if (idle.phase === 'break') idle.callWave(); idle.step(STEP); }
   check(idle.over && !idle.won && idle.wave <= 2, `a player who never rolls loses early (wave ${idle.wave})`);
   const N = 60;
   const stats = {};

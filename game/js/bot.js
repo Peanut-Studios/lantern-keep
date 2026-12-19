@@ -18,13 +18,16 @@ export class Bot {
     this.wait = 0.5;
   }
 
-  // Returns {type: 'roll'} | {type: 'move', from, to} | {type: 'power', face} | null.
+  // Returns {type: 'roll'} | {type: 'move', from, to} | {type: 'power', face} | {type: 'call'} | null.
   decide(g, dt) {
     if (!this.playing || g.over) return null;
     this.wait -= dt;
     if (this.wait > 0) return null;
     this.wait = 0.35 + this.rng.next() * 0.3; // a human-ish pause between clicks
-    return this.style === 'blind' ? this.blind(g) : this.best(g);
+    const act = this.style === 'blind' ? this.blind(g) : this.best(g);
+    // Nothing useful left to do in the break: start the next wave.
+    if (!act && g.phase === 'break') return { type: 'call' };
+    return act;
   }
 
   pairs(g) {

@@ -91,7 +91,7 @@ export class Game {
     this.chips = RULES.startChips;
     this.wave = 0; // waves cleared
     this.phase = 'break'; // break | wave | won | lost
-    this.breakT = RULES.firstBreak;
+    this.breakT = 0; // seconds spent in this break
     this.over = false; this.won = false;
     this.slots = SLOTS.map(() => null);
     this.rolls = 0; this.merges = 0; this.kills = 0; this.leaks = 0; this.chipsEarned = 0;
@@ -172,13 +172,11 @@ export class Game {
     return true;
   }
 
-  // "Next wave now": skip the rest of the break for chips.
+  // The break between waves lasts until the player starts the next wave.
   callWave() {
     if (this.phase !== 'break' || this.over) return false;
-    const bonus = Math.floor(this.breakT * 3);
-    this.chips += bonus;
     this.startWave();
-    return bonus;
+    return true;
   }
 
   // ---------- waves ----------
@@ -214,11 +212,7 @@ export class Game {
     if (this.over) return;
     this.elapsed += dt;
     this.diceTick(dt);
-    if (this.phase === 'break') {
-      this.breakT -= dt;
-      if (this.breakT <= 0) this.startWave();
-      return;
-    }
+    if (this.phase === 'break') { this.breakT += dt; return; } // waits for callWave()
     if (this.queue.length) {
       this.spawnT -= dt;
       if (this.spawnT <= 0) { this.spawn(this.queue.shift()); this.spawnT = RULES.spawnGap(this.waveNo) * (0.7 + this.rng.next() * 0.6); }
@@ -242,7 +236,7 @@ export class Game {
         this.events.push({ type: 'win' });
       } else {
         this.phase = 'break';
-        this.breakT = RULES.breakTime;
+        this.breakT = 0;
         this.events.push({ type: 'waveEnd', wave: n, bonus });
       }
     }

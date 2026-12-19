@@ -3,7 +3,7 @@
 This repo is one small game made from the studio web template (`MiBingy/web-game-template`). Read `GAME.md` first: it is the design and the scope.
 
 ## Scope (jam rules)
-- One core mechanic, one screen. z lifted the size limit for this game (see `GAME.md`): a run is 15 waves (about 6 minutes).
+- One core mechanic, one screen. z lifted the size limit for this game (see `GAME.md`): a run is 15 waves (about 6 to 8 minutes; the player starts each wave).
 - Cut features before cutting polish. If it is not in `GAME.md`, it is out of scope.
 
 ## Stack and layout
@@ -13,7 +13,7 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
 ## Look (this game: a midnight monster casino in low-poly 3D, NOT pixel art)
-- z asked for each game to have its own style. This repo is now "Dice Siege" (v4, 2026-12-18; the repo and itch slug keep the name lantern-keep): a green felt dice table with gold trim in a dark purple room with neon accents, rendered with three.js (`game/vendor/three`). Dice are built in code (tier = material: ivory, jade, sapphire, ruby, amethyst, gold); monsters and props are Kenney's CC0 Graveyard Kit (`game/assets/models`). No pixel art. Monsters and shots must face where they go (model forward is -z; see `scene3d.js`).
+- z asked for each game to have its own style. This repo is now "Dice Siege" (v4, 2026-12-18; the repo keeps the name lantern-keep; the itch page is mibingy.itch.io/dice-siege, set by the ITCH_GAME repo variable): a green felt dice table with gold trim in a dark purple room with neon accents, rendered with three.js (`game/vendor/three`). Dice are built in code (tier = material: ivory, jade, sapphire, ruby, amethyst, gold); monsters and props are Kenney's CC0 Graveyard Kit (`game/assets/models`). No pixel art. Monsters and shots must face where they go (model forward is -z; see `scene3d.js`).
 - The interface is crisp HTML and CSS: deep purple and near-black with neon pink and teal glows, dark panels with gold borders, felt green modals, chip-shaped round buttons (dashed inner ring), Fredoka for headings and buttons, Nunito for text, toasts, tooltips, neon hand labels, modals, small animations. The quality bar is still the Relic Road artifact.
 - Colors: the `:root` variables in `style.css`, plus the scene colors in `scene3d.js`.
 - Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.

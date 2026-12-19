@@ -51,8 +51,7 @@ function powerUp(face) {
 function callWave() {
   const g = state.game;
   if (!playing() || g.phase !== 'break') return false;
-  const bonus = g.callWave(); flush();
-  if (bonus > 0) ui.toast(`Called early: <b>+${bonus}</b> chips`, 'gold');
+  g.callWave(); flush();
   return true;
 }
 function setPause(on) {
@@ -75,7 +74,7 @@ function start() {
   document.body.classList.remove('paused', 'over');
   ui.resetHud(state.game.chips); ui.closeModal();
   audio.init(); audio.phase('break'); audio.ui('click');
-  ui.banner('Place your bets!', 'go', `Wave 1 in ${RULES.firstBreak}s`);
+  ui.banner('Place your bets!', 'go', 'Roll some dice, then start wave 1');
 }
 
 function finish() {
@@ -117,7 +116,7 @@ function feed(events) {
         else ui.banner(`Wave ${ev.wave}`, '', `${g.queue.length} monsters`);
         break;
       case 'waveEnd':
-        ui.toast(`Wave ${ev.wave} cleared! <b>+${ev.bonus}</b> chips`, 'gold');
+        ui.toast(`Wave ${ev.wave} cleared! <b>+${ev.bonus}</b> chips. Start the next one when you're ready.`, 'gold');
         if (BOSS_AT[ev.wave + 1]) ui.toast(`Next: <b>${ENEMIES[BOSS_AT[ev.wave + 1]].name}</b>. ${ENEMIES[BOSS_AT[ev.wave + 1]].blurb}`, 'boss');
         break;
       case 'kill': {
@@ -226,7 +225,6 @@ function frame(now) {
       if (g.events.length) feed(g.events);
       if (g.over) { acc = 0; break; }
     }
-    if (g.phase === 'break' && Math.ceil(g.breakT) !== lastTick) { lastTick = Math.ceil(g.breakT); if (lastTick <= 3 && lastTick > 0) audio.ui('tick'); }
   } else if (state.phase === 'over' || manual) sdt = dt; // let effects play out
   scene.update(sdt, g);
   scene.render(g);

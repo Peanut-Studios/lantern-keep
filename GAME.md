@@ -13,6 +13,7 @@ History: v1/v2 were "Lantern Keep" (light-gated tower defense), v3 was "Stack Up
 - Drag a die onto an empty slot to **move** it, onto a different die to **swap**, onto a die with the same face AND tier to **merge**: one die, one tier up (max 6), with a NEW random face (the gamble). Tier power: 1, 2.6, 6.5, 16, 38, 90.
 - **Row hands** (best per row, by face, empty slots ignored): Pair, Two pair, Three of a kind, Full house, Straight (1-5 or 2-6), Four of a kind, Jackpot (five). They add damage (and some fire rate) to the dice in the hand. Merging can break a hand: that is the tension.
 - **Faces:** 1 Arrow (fast single shots), 2 Fire (splash), 3 Frost (slows), 4 Bolt (chains to 3), 5 Venom (poison, % of max health: boss killer), 6 Lucky (makes chips instead of shooting).
+- **Waves start when the player is ready** (Start wave button or N): between waves there is no timer, so the player can roll, merge and arrange calmly. z (2026-12-19) found the old 4 s auto-start too fast. Monsters inside a wave come about one a second at first, a bit faster later.
 - **Power-ups:** per face, 5 levels, +20% damage each.
 - Dice shoot the monster furthest along the track (no range limit; the table is small).
 
@@ -33,6 +34,6 @@ Smart bot: free moves first (merges and swaps that raise the board's damage the 
 
 ## Code contract
 - `SLOTS` (15: {i, r, c, x, y}), `PATH`, `pathAt`, `rowHand`, `handBonuses`, `boardPower` in `logic.js`; `BOARD`, `TRACK`, `RULES`, `FACES`, `HANDS`, `ENEMIES`, `BOSS_AT` in `data.js`. Board (x, y) maps to 3D (x, 0, y). Slot spacing 1.25.
-- Actions: `game.roll()`, `game.move(from, to)` (move, swap or merge), `game.preview(from, to)` → `{ok, kind: 'move'|'swap'|'merge', tier}`, `game.powerUp(face)`, `game.callWave()`, `game.step(dt)`.
-- State: `game.phase` ('break'|'wave'|'won'|'lost'), `wave`, `waveNo`, `breakT`, `hearts`, `chips`, `rollCost`, `powerCost(face)`, `power{face: lvl}`, `slots[15]` (null or `{id, face, tier, aim, fired}`), `bonus[15]` `{dmg, rate}`, `hands[3]` (null or `{row, kind, slots}`), `monsters[]` `{id, kind, hp, maxHp, x, y, ang, hitT, slow, poisonT}`, `shots[]` `{id, face, tier, x, y, h, ang}`, `queue`.
+- Actions: `game.roll()`, `game.move(from, to)` (move, swap or merge), `game.preview(from, to)` → `{ok, kind: 'move'|'swap'|'merge', tier}`, `game.powerUp(face)`, `game.callWave()` (starts the next wave; the break never ends by itself), `game.step(dt)`.
+- State: `game.phase` ('break'|'wave'|'won'|'lost'), `wave`, `waveNo`, `breakT` (seconds spent in this break), `hearts`, `chips`, `rollCost`, `powerCost(face)`, `power{face: lvl}`, `slots[15]` (null or `{id, face, tier, aim, fired}`), `bonus[15]` `{dmg, rate}`, `hands[3]` (null or `{row, kind, slots}`), `monsters[]` `{id, kind, hp, maxHp, x, y, ang, hitT, slow, poisonT}`, `shots[]` `{id, face, tier, x, y, h, ang}`, `queue`.
 - Events: `roll {slot, face, tier, id}`, `move {from, to}`, `swap {from, to}`, `merge {from, to, face, tier, id, gone}`, `hand {row, kind, slots}`, `powerUp {face, lvl}`, `blocked {why}`, `waveStart {wave, boss}`, `waveEnd {wave, bonus}`, `spawn`, `shoot {face, slot, tier}`, `bolt {slot, chain: [{x, y}]}`, `hit`, `burst`, `chips {slot, amount}`, `kill {kind, x, y, boss, chips}`, `leak {hearts}`, `scramble {slot, face, was, x, y}`, `drain {slot, tier, x, y}`, `summon`, `win`, `lose`.

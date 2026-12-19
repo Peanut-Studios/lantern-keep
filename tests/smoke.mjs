@@ -113,15 +113,18 @@ try {
     check(after[sw[1]] === ids[sw[0]] && after[sw[0]] === ids[sw[1]], 'dragging a die onto a different die swaps them');
   } else check(false, 'found two different dice to swap');
 
-  // The next-wave button calls the wave early.
+  // Waves wait for the player: nothing comes until the Start wave button is pressed.
+  await advance(20);
+  check(await G((g) => g.phase === 'break' && !g.monsters.length), 'the first wave waits for the player');
   await press('#waveBtn');
-  check(await G((g) => g.phase === 'wave'), 'the next-wave button starts the wave early');
+  check(await G((g) => g.phase === 'wave'), 'the Start wave button starts the wave');
 
   // Merge: roll (earning chips by playing the wave) until two dice match, then drag one onto the other.
   let mp = await findPair('merge');
   for (let i = 0; i < 240 && !mp; i++) {
     const can = await G((g) => !g.over && g.chips >= g.rollCost && g.slots.some((d) => !d));
-    if (can) await page.keyboard.press('Space'); else await advance(0.5);
+    const brk = await G((g) => g.phase === 'break' && !g.over);
+    if (can) await page.keyboard.press('Space'); else if (brk) await page.keyboard.press('n'); else await advance(0.5);
     mp = await findPair('merge');
   }
   if (mp) {
@@ -149,7 +152,7 @@ try {
   await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); });
   await page.click('[data-act="start"]');
 
-  const acts = { roll: 0, move: 0, power: 0, missed: 0 };
+  const acts = { roll: 0, move: 0, power: 0, call: 0, missed: 0 };
   const shots = { wave: false, hand: false, boss: false };
   const deadline = Date.now() + 15 * 60 * 1000;
   while (Date.now() < deadline) {
@@ -164,6 +167,7 @@ try {
     if (act && act.type === 'roll') { if (acts.roll % 3 === 2) await page.keyboard.press('Space'); else await press('#rollBtn'); acts.roll++; }
     else if (act && act.type === 'move') { if (await dragDie(act.from, act.to)) acts.move++; else acts.missed++; }
     else if (act && act.type === 'power') { await press(`.pw[data-face="${act.face}"]`); acts.power++; }
+    else if (act && act.type === 'call') { if (acts.call % 4 === 3) await page.keyboard.press('n'); else await press('#waveBtn'); acts.call++; }
     if (act && !shots.hand && s.wave >= 2 && (await page.locator('#floaters .fl.hand:not(.lost)').count())) {
       await snapClear('4-hand'); shots.hand = true;
     }
@@ -177,6 +181,7 @@ try {
   check(end.phase === 'over', 'the bot plays a whole run by clicking and dragging on the real page');
   check(end.rolls >= 20, `dice are rolled through the page (${end.rolls})`);
   check(end.merges >= 5, `dice merge through real drags (${end.merges})`);
+  check(acts.call >= 10, `waves are started through the Start wave button and N (${acts.call})`);
   check(end.kills >= 100, `dice kill monsters in the browser (${end.kills})`);
   check(shots.hand, 'a row hand label shows over the table');
   check(await page.isVisible('#modal.on [data-act="restart"]'), 'the end screen offers Play again');

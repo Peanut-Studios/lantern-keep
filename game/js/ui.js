@@ -181,8 +181,9 @@ export function renderDock(g, st) {
   else if (g.phase === 'break') {
     dis = false;
     label = `${BOSS_AT[g.waveNo] ? 'Boss wave' : `Wave ${g.waveNo}`} <kbd>N</kbd>`;
-    sub = `in ${Math.max(0, Math.ceil(g.breakT))}s · call now +${Math.floor(g.breakT * 3)}`;
-    prog = 1 - g.breakT / (g.wave ? RULES.breakTime : RULES.firstBreak);
+    label = `Start ${BOSS_AT[g.waveNo] ? 'boss wave' : `wave ${g.waveNo}`} <kbd>N</kbd>`;
+    sub = 'when you are ready';
+    prog = 0;
     if (BOSS_AT[g.waveNo]) cls = 'boss';
   } else {
     const left = g.queue.length + g.monsters.length;
@@ -197,7 +198,7 @@ export function renderDock(g, st) {
     b.querySelector('.ft').innerHTML = label; b.querySelector('small').textContent = sub; b.disabled = dis;
     b.classList.toggle('boss', cls === 'boss'); b.classList.toggle('done', cls === 'done');
   }
-  b.classList.toggle('urgent', !dis && g.breakT < 3);
+  b.classList.toggle('urgent', !dis && g.breakT > 6); // nudge after a while
   b.querySelector('.prog i').style.transform = `scaleX(${Math.max(0, Math.min(1, prog))})`;
 }
 
