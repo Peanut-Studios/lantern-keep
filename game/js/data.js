@@ -10,9 +10,7 @@ export const RULES = {
   waves: 15,
   startChips: 100,
   rollCost: (n) => 8 + 4 * n, // the n-th roll (0-based) of the run
-  firstBreak: 6, // seconds before wave 1
-  breakTime: 4, // seconds between waves
-  spawnGap: (w) => Math.max(0.38, 0.85 - 0.03 * w),
+  spawnGap: (w) => Math.max(0.55, 1.05 - 0.03 * w),
   count: (w) => 7 + 2 * w,
   hpScale: (w) => 1.29 ** (w - 1),
   waveBonus: (w) => 15 + 5 * w,
