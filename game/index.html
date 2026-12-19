@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#5cc8ff">
-<title>Stack Up</title>
+<meta name="theme-color" content="#160a28">
+<title>Dice Siege</title>
 <link rel="icon" href="assets/icon.svg">
 <link rel="preload" href="assets/fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="assets/fonts/Nunito.ttf" as="font" type="font/ttf" crossorigin>
@@ -12,17 +12,21 @@
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
-<div id="clouds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div id="carpet" aria-hidden="true"></div>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><img src="assets/icon.svg" alt="" class="brand-ico"><span class="logo-sm">Stack<b>Up</b></span></div>
-    <div class="chip wave" data-tip="<h4>Wave</h4>Survive all 10 waves. The bar fills as you clear the wave.">
-      <span class="lbl">Wave</span><b id="waveNo">1/10</b>
-      <span class="wbar"><i id="waveFill"></i></span>
+    <div class="brand"><img src="assets/ui/die.svg" alt="" class="brand-ico"><span class="logo-sm">Dice<b>Siege</b></span></div>
+    <div class="stat hearts" data-tip="<h4>Hearts</h4>A monster that gets round the table costs 1. Bosses cost 4 to 10. Lose them all and the casino falls.">
+      <img src="assets/ui/heart.svg" alt="" class="ico"><b id="hearts">10</b>
     </div>
-    <div class="chip hearts" data-tip="<h4>Hearts</h4>A saucer that reaches your keep takes 1. The Mothership takes 10."><img src="assets/ui/heart.svg" alt="" class="ico"><b id="hearts">20</b></div>
-    <div class="chip score" data-tip="<h4>Score</h4>Kills, +40 a wave, +3 a fusion, a bonus for calling waves early, +10 a heart left if you win."><img src="assets/ui/star.svg" alt="" class="ico"><b id="score">0</b></div>
-    <div class="chip best" data-tip="<h4>Best score</h4>Your best run on this device."><span class="lbl">Best</span><b id="best">0</b></div>
+    <div class="stat wave" data-tip="<h4>Wave</h4>Survive all 15 waves. Bosses come on waves 5, 10 and 15.">
+      <span class="lbl">Wave</span><b id="waveNo">1/15</b><span class="wbar"><i id="waveFill"></i></span>
+    </div>
+    <div class="stat chips" data-tip="<h4>Chips</h4>Kills, Lucky dice and cleared waves pay chips. Spend them on rolls and power-ups.">
+      <img src="assets/ui/chip.svg" alt="" class="ico chip-ico"><b id="chips">100</b><span class="delta" id="chipDelta"></span>
+    </div>
+    <div class="stat score" data-tip="<h4>Score</h4>1 a kill, 50 a wave, 5 a merge, and 25 a heart left if you win."><span class="lbl">Score</span><b id="score">0</b></div>
+    <div class="stat best" data-tip="<h4>Best score</h4>Your best run on this device."><span class="lbl">Best</span><b id="best">0</b></div>
     <div class="spacer"></div>
     <div class="sys">
       <button class="iconbtn speed" data-act="speed" id="speedBtn" data-tip="<h4>Game speed</h4>x1 or x2 (F)">x1</button>
@@ -38,50 +42,46 @@
       <div class="stage-host" id="stageHost">
         <div class="stage" id="stage">
           <canvas id="scene"></canvas>
-          <div class="bossbar" id="bossBar"><span class="bb-name"><img src="assets/ui/saucer.svg" alt="">Mothership</span><span class="bb-track"><i id="bossFill"></i><em id="bossHp"></em></span></div>
+          <div class="bossbar" id="bossBar"><img alt="" id="bossIco"><span class="bb-name" id="bossName">Boss</span><span class="bb-track"><i id="bossFill"></i><em id="bossHp"></em></span></div>
           <div class="banner" id="banner"></div>
           <div class="floaters" id="floaters"></div>
-          <div class="sitetag" id="siteTag"></div>
+          <div class="droptag" id="dropTag"></div>
           <div class="hint" id="hint"></div>
           <div class="flash" id="flash"></div>
         </div>
       </div>
-      <div class="beltrow">
-        <div class="belt" id="belt">
-          <div class="belt-end drop-end" data-tip="<h4>The drop</h4>When a new floor arrives on a full belt, the oldest one falls off here."><span>✕</span></div>
-          <div class="belt-track" id="beltTrack">
-            <div class="sockets"><span class="socket"><kbd>1</kbd></span><span class="socket"><kbd>2</kbd></span><span class="socket"><kbd>3</kbd></span><span class="socket"><kbd>4</kbd></span></div>
-          </div>
-          <div class="hopper" id="hopper" data-tip="<h4>Next floor</h4>Floors keep coming, faster between waves.">
-            <span class="hp-lbl">Next</span>
-            <span class="hp-bar"><i id="hopperFill"></i></span>
-            <b id="hopperT">2s</b>
-          </div>
-        </div>
-        <button class="btn go nextbtn" data-act="wave" id="waveBtn"><span class="ft">Next wave <kbd>N</kbd></span><small>starts in 10s</small><span class="prog"><i></i></span></button>
+      <div class="dock">
+        <button class="rollbtn" id="rollBtn" data-act="roll">
+          <span class="chipdisc"><img src="assets/ui/die.svg" alt=""></span>
+          <span class="rb-txt"><span class="rb-t">Roll</span><span class="rb-row"><span class="rb-cost"><img src="assets/ui/chip.svg" alt=""><b id="rollCost">8</b></span><kbd class="rb-key">Space</kbd></span><span class="rb-why" id="rollWhy"></span></span>
+        </button>
+        <div class="powers" id="powers"></div>
+        <button class="nextbtn" id="waveBtn" data-act="wave"><span class="ft">Wave 1</span><small>starts soon</small><span class="prog"><i></i></span></button>
       </div>
     </section>
     <aside class="col-side">
-      <div class="panel inspect" id="inspect"></div>
+      <div class="panel hands">
+        <div class="panel-h"><span>Hands</span><span class="sub">best hand per row</span></div>
+        <div class="handlist" id="handList"></div>
+      </div>
       <div class="panel incoming">
-        <div class="panel-h"><span id="incomingH">Wave 1 brings</span></div>
+        <div class="panel-h"><span id="incomingH">Wave 1 brings</span><span class="sub" id="incomingN"></span></div>
         <div class="foes" id="foes"></div>
       </div>
-      <div class="panel keys">
-        <p><kbd>1</kbd>–<kbd>4</kbd> pick a floor · click a site to stack</p>
-        <p><kbd>X</kbd> or right click trash · <kbd>Esc</kbd> cancel</p>
-        <p><kbd>N</kbd> next wave · <kbd>F</kbd> speed · <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
-      </div>
+      <div class="panel inspect" id="inspect"></div>
     </aside>
   </main>
 </div>
-<div class="drag" id="drag"><img alt=""></div>
 <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
 <div class="modal pause" id="pause">
   <div class="modal-card pause-card">
     <h1>Paused</h1>
-    <p>The saucers wait for you.</p>
+    <p>The monsters hold their breath.</p>
     <label class="vol-row">Volume <input type="range" id="vol2" min="0" max="100" step="1" value="80"></label>
+    <div class="keys">
+      <span><kbd>Space</kbd> roll</span><span><kbd>1</kbd>–<kbd>6</kbd> power-ups</span><span><kbd>N</kbd> next wave</span>
+      <span><kbd>Esc</kbd> cancel</span><span><kbd>F</kbd> speed</span><span><kbd>M</kbd> mute</span>
+    </div>
     <div class="btnrow col">
       <button class="btn go big" data-act="resume"><span class="ft">Resume</span><small>P or Esc</small></button>
       <button class="btn" data-act="restart">Restart run</button>

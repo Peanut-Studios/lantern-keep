@@ -1,17 +1,17 @@
 {
-  "tagline": "Stack floors into towers, fuse the matching ones, hold the keep",
+  "tagline": "Roll dice, merge the matching ones and make poker hands to hold the midnight casino",
   "genre": "strategy",
   "tags": [
     "tower-defense",
+    "dice",
+    "merge",
+    "roguelite",
+    "casino",
+    "halloween",
     "3d",
     "low-poly",
-    "cute",
-    "aliens",
-    "boss-battle",
-    "fast-paced",
-    "singleplayer",
-    "mouse-only",
+    "browser",
     "short"
   ],
-  "description": "Floors roll in on a conveyor belt. Stack them into towers before the saucers reach your keep.\n\nEvery floor is its own weapon: ballistas, cannons and catapults. The taller a tower, the further it reaches. Drop a floor onto an identical floor and they fuse into a stronger one, so every drop is a choice between height and power. Crystals boost their neighbours, and a roof adds range but seals the tower for good. Zapper saucers shoot the top floor off your tallest tower, and wave 10 brings the Mothership.\n\n## How to play\n- Click a floor on the belt (keys 1 to 4), then a stone site on the board. Drag and drop works too.\n- Right click or X trashes a floor. The belt holds 4: a new arrival pushes the oldest off.\n- N calls the next wave early for bonus points. F toggles double speed, P pauses.\n- Survive 10 waves to win (about 5 minutes)."
+  "description": "Monsters circle a midnight casino table. Roll dice onto the felt to stop them.\n\nEvery die is a defender, and its face decides what it does: Arrow shoots fast, Fire bursts on groups, Frost slows, Bolt chains lightning, Venom melts bosses and Lucky makes chips. Drag a die onto another with the same face and tier and they merge into one stronger die with a new random face. The five dice in a row make poker hands (pairs, straights, full houses, even a Jackpot) that power up the whole row, so every merge is a gamble: it can break the hand you built. Kills pay chips for more rolls and face power-ups, and bosses on waves 5, 10 and 15 reroll and drain your best dice.\n\n## How to play\n- Click Roll (Space or R) to put a die on a random empty slot. Each roll costs a little more.\n- Drag a die onto an empty slot to move it, onto another die to swap, onto a matching die to merge. Click a die, then a slot, works too. Esc or right click cancels.\n- Arrange rows into hands: the Hands panel shows every hand and which rows have one.\n- Keys 1 to 6 buy power-ups. N calls the next wave early for bonus chips. F toggles double speed, P pauses.\n- Survive 15 waves to win (about 6 minutes)."
 }
