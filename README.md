@@ -1,10 +1,10 @@
-# Stack Up
+# Dice Siege
 
-Stack floors into towers, fuse the matching ones, hold the keep.
+Roll dice, merge the matching ones and make poker hands to hold the midnight casino.
 
-Floors roll in on a conveyor belt. Stack them into towers before the saucers reach your keep.
+Monsters circle a midnight casino table. Roll dice onto the felt to stop them.
 
-- Play: https://mibingy.itch.io/stack-up (the repo keeps the name `lantern-keep`)
+- Play: https://mibingy.itch.io/stack-up (the itch.io page is being renamed for Dice Siege; the repo keeps the name `lantern-keep`)
 - Design and scope: `GAME.md`. Repo rules: `CLAUDE.md`.
 - Plain JavaScript ES modules, HTML and CSS, no build step: `game/` is the web build. Made from the studio web template (`Peanut-Studios/web-game-template`).
 
