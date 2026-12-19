@@ -1,64 +1,70 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<!-- itch.io cover, 630x500. Rendered by tools/cover.mjs: tall stacks firing at a stream of saucers and the Mothership. -->
+<!-- itch.io cover, 630x500. Rendered by tools/cover.mjs: glowing high-tier dice firing at a skeleton horde and the Grave Lord. -->
 <script type="importmap">{"imports":{"three":"../game/vendor/three/three.module.js","three/addons/":"../game/vendor/three/addons/"}}</script>
 <style>
   @font-face { font-family: 'Fredoka'; src: url('../game/assets/fonts/Fredoka.ttf') format('truetype'); font-weight: 300 700; font-display: block; }
-  html, body { margin: 0; width: 630px; height: 500px; overflow: hidden; background: #9fdcff; }
+  html, body { margin: 0; width: 630px; height: 500px; overflow: hidden; background: #1b0b30; }
   #scene { position: absolute; inset: 0; width: 630px; height: 500px; display: block; }
   .shade { position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(rgba(70,170,240,.55) 0, rgba(70,170,240,0) 30%, rgba(70,170,240,0) 78%, rgba(36,50,74,.45) 100%); }
-  .title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-family: 'Fredoka'; font-weight: 700;
-    font-size: 92px; line-height: 1; letter-spacing: 1px; color: #ff8a3d;
-    -webkit-text-stroke: 4px #24324a; paint-order: stroke fill;
-    text-shadow: 0 7px 0 #24324a, 0 12px 22px rgba(36,50,74,.35); }
-  .title b { color: #ffd23f; font-weight: 700; }
-  .tag { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap;
-    font-family: 'Fredoka'; font-weight: 600; font-size: 22px; color: #24324a; background: #fff;
-    border: 3px solid #24324a; border-radius: 999px; padding: 7px 20px 8px; box-shadow: 0 5px 0 #24324a; }
-  .tag i { font-style: normal; color: #2fa6ea; }
+    background: linear-gradient(rgba(27,11,48,.92) 0, rgba(27,11,48,.55) 17%, rgba(27,11,48,0) 34%, rgba(27,11,48,0) 76%, rgba(18,7,31,.82) 100%),
+      radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(18,7,31,.55) 100%); }
+  .title { position: absolute; top: 14px; left: 0; right: 0; text-align: center; font-family: 'Fredoka'; font-weight: 700;
+    font-size: 96px; line-height: 1; letter-spacing: 1px; color: #ffd23f;
+    -webkit-text-stroke: 7px #24324a; paint-order: stroke fill;
+    text-shadow: 0 7px 0 #24324a, 0 0 26px rgba(255,63,180,.85), 0 0 60px rgba(255,63,180,.55); }
+  .title b { color: #fff3b0; font-weight: 700; }
+  .tag { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-family: 'Fredoka'; font-weight: 600; font-size: 22px; color: #fff; background: #24324a;
+    border: 3px solid #ffd23f; border-radius: 999px; padding: 7px 22px 8px;
+    box-shadow: 0 4px 0 #120a20, 0 0 22px rgba(255,63,180,.6); }
+  .tag i { font-style: normal; color: #ffd23f; }
+  .tag u { text-decoration: none; color: #ff7ad9; }
 </style></head>
 <body><canvas id="scene"></canvas><div class="shade"></div>
-<div class="title">Stack <b>Up</b></div>
-<div class="tag">Stack floors. <i>Fuse them.</i> Hold the keep.</div>
+<div class="title">Dice Siege</div>
+<div class="tag">Roll. <i>Merge.</i> Make a hand. <u>Hold the table.</u></div>
 <script type="module">
 import * as THREE from 'three';
 import { Scene3D } from '../game/js/scene3d.js';
 import { Game } from '../game/js/logic.js';
-await document.fonts.load('700 92px Fredoka');
+await document.fonts.load('700 96px Fredoka');
 const canvas = document.getElementById('scene');
-const scene = new Scene3D(canvas);
+const scene = new Scene3D(canvas, { lite: false });
 await scene.load();
 scene.resize(630, 500);
-const g = new Game(11);
-const drop = (site, kinds) => { for (const k of kinds) { g.conveyor = [{ id: 9000 + g.nextId++, kind: k }]; g.place(0, site); scene.handle(g.events); } };
+const g = new Game(5);
+// A strong board: gold, amethyst and ruby dice, a straight on the back row, a full house in the middle.
+const board = [[1, 4], [2, 5], [3, 4], [4, 5], [5, 6], [4, 6], [4, 5], [4, 6], [2, 5], [2, 6], [1, 6], [2, 6], [6, 6], [3, 5], [1, 5]];
+board.forEach(([f, t], i) => { g.slots[i] = g.newDie(f, t); g.slots[i].cd = 0.05 + i * 0.06; });
+g.refreshHands();
 const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) { g.step(1 / 60); scene.handle(g.events); scene.update(1 / 60, g); } };
-// Four tall stacks around the bend, with fused gold and silver floors, crystals and roofs.
-drop(1, ['cannon', 'ballista', 'ballista', 'ballista', 'ballista', 'crystal', 'cannon', 'cannon', 'catapult', 'roof']);
-drop(0, ['ballista', 'cannon', 'crystal', 'catapult', 'catapult', 'ballista', 'cannon', 'ballista']);
-drop(4, ['catapult', 'cannon', 'cannon', 'cannon', 'cannon', 'ballista', 'crystal', 'ballista', 'ballista']);
-drop(5, ['cannon', 'ballista', 'crystal', 'cannon', 'roof']);
-drop(6, ['ballista', 'ballista', 'catapult']);
-drop(9, ['catapult', 'ballista']);
-for (let i = 0; i < 90; i++) scene.update(1 / 60, g);
+scene.update(1 / 60, g);
+// The horde on the top lane with the Grave Lord in the middle.
 g.startWave(); g.queue = [];
-const stream = ['scout', 'runner', 'tank', 'scout', 'zapper', 'runner', 'scout', 'tank', 'runner', 'scout', 'zapper', 'scout'];
-stream.forEach((k, i) => { g.spawn(k); g.monsters[g.monsters.length - 1].d = 6.2 + i * 0.95; });
-g.spawn('mothership'); g.monsters[g.monsters.length - 1].d = 13.4;
-for (const m of g.monsters) { m.hp = m.maxHp = m.maxHp * 50; }
-run(1.25);
-// A zap in flight for drama.
-const z = g.monsters.find((m) => m.kind === 'mothership'); z.zapT = 0.01;
-run(0.12);
-for (const m of g.monsters) m.hp = m.maxHp; // fresh saucers: no health bars on the cover
+const horde = [13.2, 14.0, 14.8, 15.4, 16.0, 18.6, 19.3, 20.0, 12.4, 17.4, 21.0];
+horde.forEach((d, i) => { const m = g.spawn(i % 4 === 3 ? 'zombie' : 'skeleton', d); m.lane = ((i * 7) % 5 - 2) * 0.09; });
+const boss = g.spawn('gravelord', 17.9); boss.lane = 0;
+for (const m of g.monsters) { m.hp = m.maxHp = 1e12; m.powerT = 999; }
+const speeds = {}; // freeze the march: only the dice act
+run(1.4);
+for (const m of g.monsters) m.hp = m.maxHp; // no health bars on the cover
+// Chips bursting from a fresh kill and from the Lucky die.
+scene.handle([{ type: 'kill', kind: 'skeleton', x: 4.2, y: -1.9, boss: false, chips: 5 }, { type: 'kill', kind: 'skeleton', x: 4.35, y: 1.6, boss: false, chips: 5 }]);
+scene.handle([{ type: 'chips', slot: 12, amount: 16 }]);
+run(0.22);
 scene.update(0, g);
-// A closer, lower 3/4 camera on the bend.
-const target = new THREE.Vector3(6.4, 0.9, 4.9);
-const el = THREE.MathUtils.degToRad(30); const az = THREE.MathUtils.degToRad(-12); const dist = 11.2;
-scene.camera.fov = 34; scene.camera.updateProjectionMatrix();
-scene.camBase.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
-scene.camera.position.copy(scene.camBase); scene.camera.lookAt(target.x, target.y + 0.35, target.z); scene.camera.updateMatrixWorld();
+// A low, close 3/4 camera over the player's dice toward the horde.
+const target = new THREE.Vector3(2.3, 0.85, -0.2);
+const el = THREE.MathUtils.degToRad(27); const az = THREE.MathUtils.degToRad(-30); const dist = 9.6;
+const cam = scene.baseCam; cam.fov = 38; cam.aspect = 630 / 500; cam.updateProjectionMatrix();
+cam.position.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
+cam.lookAt(target); cam.updateMatrixWorld();
+scene.camera.fov = cam.fov; scene.camera.updateProjectionMatrix();
 scene.trauma = 0;
+scene.update(0, g);
 scene.render(g);
+void speeds;
 document.body.dataset.ready = '1';
-</script></body></html>
+</script>
+</body></html>

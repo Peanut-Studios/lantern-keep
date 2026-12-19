@@ -1,6 +1,6 @@
-// Browser smoke test: serves the game, lets the playtest bot play a whole run through real
-// clicks (belt cards, then the tower site on the 3D board; drag and drop; right click to trash;
-// the next-wave button), fails on any script error, and saves screenshots.
+// Browser smoke test: serves the game, checks the real interface (Roll button and keys, clicking and
+// dragging dice on the 3D table to move, swap and merge, power-ups, pause, next wave), then lets the
+// playtest bot play a whole run through real clicks and drags. Fails on any script error; saves screenshots.
 // Run: node tests/smoke.mjs [dir]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,6 +12,7 @@ const OUT = process.env.SCREENS || 'build/screens'; // SCREENS=dir keeps paralle
 fs.mkdirSync(OUT, { recursive: true });
 
 const server = await serve(dir);
+const URL = `http://127.0.0.1:${server.address().port}/?seed=4242&manual`;
 // WebGL in headless Chromium runs on SwiftShader (software).
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -22,143 +23,176 @@ page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 const st = (fn, arg) => page.evaluate(fn, arg);
+const G = (fn) => st(`(() => { const g = window.__pw.state.game; return (${fn})(g); })()`);
+const advance = (sec) => st((s) => window.__pw.advance(s), sec);
 
-// Click the real canvas where the scene's own picking says `site` is.
-async function clickSite(site) {
-  const p = await st((s) => window.__pw.siteClickPoint(s), site);
+// A point on the real canvas where the scene's own picking says `slot` is.
+const point = (slot) => st((s) => window.__pw.slotClickPoint(s), slot);
+async function clickSlot(slot) {
+  const p = await point(slot);
   if (!p) return false;
   await page.mouse.move(p.x, p.y);
   await page.mouse.click(p.x, p.y);
   return true;
 }
-const card = (slot) => page.locator(`#beltTrack .card[data-slot="${slot}"]:not(.leaving)`);
-// Click a belt card where it is right now (cards slide along the belt, so no waiting for them to settle).
-async function clickCard(slot, button = 'left') {
-  const b = await card(slot).boundingBox({ timeout: 1500 }).catch(() => null);
-  if (!b) return false;
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button });
+// Drag die `from` onto slot `to` with the mouse. `hold` runs while the die hangs over the target.
+async function dragDie(from, to, hold) {
+  const a = await point(from); const b = await point(to);
+  if (!a || !b) return false;
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 14, a.y - 12, { steps: 3 });
+  await page.mouse.move(b.x, b.y, { steps: 6 });
+  if (hold) await hold();
+  await page.mouse.up();
   return true;
 }
+// Click a button where it is right now (no waiting for CSS animations to settle).
+async function press(sel) {
+  const b = await page.locator(sel).first().boundingBox({ timeout: 2000 }).catch(() => null);
+  if (!b) return false;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  return true;
+}
+// A pair of dice where dropping the first on the second does `kind` ('merge' | 'swap').
+const findPair = (kind) => st((k) => {
+  const g = window.__pw.state.game;
+  for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) if (i !== j && g.slots[i] && g.slots[j] && g.preview(i, j).kind === k) return [i, j];
+  return null;
+}, kind);
+const snap = (name, opts = {}) => page.screenshot({ path: `${OUT}/${name}.png`, ...opts });
+// Park the mouse off the buttons first so no tooltip covers the shot.
+const snapClear = async (name) => { await page.mouse.move(4, 300); await page.waitForTimeout(150); await snap(name); };
 
 try {
   // Every check moves the game clock itself (?manual): slow software GL on CI then plays exactly the
-  // same game as a fast machine, and every action is still a real click on the page.
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&manual`);
+  // same game as a fast machine, and every action is still a real click, key or drag on the page.
+  await page.goto(URL);
   await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${OUT}/1-title.png` });
+  await page.waitForTimeout(900);
+  await snap('1-title');
   check(await page.isVisible('#modal.on [data-act="start"]'), 'the title screen shows a Play button');
   await page.click('[data-act="start"]');
-  await st(() => window.__pw.advance(0.05));
-  await page.waitForTimeout(700); // cards slide in from the hopper
-  const n0 = await page.locator('#beltTrack .card:not(.leaving)').count();
-  check(n0 >= 3, `the belt starts with at least 3 floor cards (${n0})`);
+  await advance(0.05);
+
+  // Rolling: the Roll button and the Space key.
+  await press('#rollBtn');
+  check(await G((g) => g.rolls === 1 && g.diceCount === 1), 'the Roll button rolls a die onto the table');
+  await page.keyboard.press('Space');
+  check(await G((g) => g.rolls === 2 && g.diceCount === 2), 'Space rolls another die');
 
   // Pause: the clock stops while paused.
   await page.keyboard.press('p');
-  const t0 = await st(() => window.__pw.state.game.elapsed);
-  await st(() => window.__pw.advance(1));
-  const t1 = await st(() => window.__pw.state.game.elapsed);
-  check(await st(() => window.__pw.state.paused) && t1 === t0, 'pausing stops the clock');
+  const t0 = await G((g) => g.elapsed);
+  await advance(1);
+  check(await st(() => window.__pw.state.paused) && (await G((g) => g.elapsed)) === t0, 'pausing stops the clock');
   await page.keyboard.press('p');
-  await page.waitForFunction(() => !document.body.classList.contains('paused'), null, { timeout: 10000 });
-  await page.waitForTimeout(300);
+  check(!(await st(() => window.__pw.state.paused)), 'P resumes');
 
-  // Click a card, hover a site: the ghost preview and the site tag show. Then click to place.
-  // Use the newest card: the oldest falls off when the belt is full. Retry like a player would if a
-  // card moved under the pointer.
-  const newest = () => st(() => window.__pw.state.game.conveyor.length - 1);
-  let slot = -1;
-  for (let i = 0; i < 6; i++) {
-    slot = await newest();
-    await clickCard(slot);
-    if ((await st(() => window.__pw.state.pick)) === slot) break;
-    await page.keyboard.press('Escape');
-  }
-  check(await st(() => window.__pw.state.pick) >= 0, 'clicking a card picks it up');
-  const p0 = await st(() => window.__pw.siteClickPoint(0));
-  await page.mouse.move(p0.x, p0.y);
-  const ghost = await page.waitForFunction(() => !!window.__pw.scene.ghost && window.__pw.scene.ghost.site === 0, null, { timeout: 10000 }).then(() => true, () => false);
-  check(ghost, 'hovering a site shows the ghost stack');
-  check(await page.waitForSelector('#siteTag.on', { timeout: 10000 }).then(() => true, () => false), 'the site tag explains the drop');
-  await page.screenshot({ path: `${OUT}/2-placing.png` });
-  await page.mouse.click(p0.x, p0.y);
-  check(await st(() => window.__pw.state.game.towers[0].floors.length) === 1, 'clicking the site stacks the floor there');
+  // Clicking a die selects it; Esc lets go.
+  const dice = await G((g) => g.slots.map((d, i) => (d ? i : -1)).filter((i) => i >= 0));
+  await clickSlot(dice[0]);
+  check(await st(() => window.__pw.state.selected) === dice[0], 'clicking a die selects it');
+  await page.keyboard.press('Escape');
+  check(await st(() => window.__pw.state.selected) === -1, 'Esc drops the selection');
 
-  // Drag and drop the newest card onto site 1.
-  await page.waitForTimeout(600); // let the belt settle after the drop
-  const box = await card(await newest()).boundingBox();
-  const p1 = await st(() => window.__pw.siteClickPoint(1));
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 40, box.y - 40, { steps: 4 });
-  await page.mouse.move(p1.x, p1.y, { steps: 6 });
-  await page.waitForTimeout(200);
-  await page.mouse.up();
-  check(await st(() => window.__pw.state.game.towers[1].floors.length) === 1, 'drag and drop stacks a floor');
+  // Drag a die onto an empty slot: it moves.
+  const empty = await G((g) => g.slots.findIndex((d) => !d));
+  const id0 = await G((g) => g.slots.find(Boolean).id);
+  const from0 = await G((g) => g.slots.findIndex(Boolean));
+  await dragDie(from0, empty);
+  check(await st(({ e, f, id }) => { const g = window.__pw.state.game; return !!g.slots[e] && g.slots[e].id === id && !g.slots[f]; }, { e: empty, f: from0, id: id0 }), 'dragging a die onto an empty slot moves it');
 
-  // Right click trashes a card.
-  const before = await st(() => window.__pw.state.game.conveyor.length);
-  if (before) {
-    await page.waitForTimeout(600);
-    await clickCard(0, 'right');
-    check(await st(() => window.__pw.state.game.conveyor.length) === before - 1, 'right click on a card trashes it');
-  }
+  // Drag a die onto a different die: they swap.
+  let sw = await findPair('swap');
+  for (let i = 0; i < 4 && !sw; i++) { await page.keyboard.press('r'); sw = await findPair('swap'); }
+  if (sw) {
+    const ids = await G((g) => g.slots.map((d) => (d ? d.id : 0)));
+    await dragDie(sw[0], sw[1]);
+    const after = await G((g) => g.slots.map((d) => (d ? d.id : 0)));
+    check(after[sw[1]] === ids[sw[0]] && after[sw[0]] === ids[sw[1]], 'dragging a die onto a different die swaps them');
+  } else check(false, 'found two different dice to swap');
+
   // The next-wave button calls the wave early.
-  await page.click('#waveBtn');
-  check(await st(() => window.__pw.state.game.phase) === 'wave', 'the next-wave button starts the wave early');
+  await press('#waveBtn');
+  check(await G((g) => g.phase === 'wave'), 'the next-wave button starts the wave early');
+
+  // Merge: roll (earning chips by playing the wave) until two dice match, then drag one onto the other.
+  let mp = await findPair('merge');
+  for (let i = 0; i < 240 && !mp; i++) {
+    const can = await G((g) => !g.over && g.chips >= g.rollCost && g.slots.some((d) => !d));
+    if (can) await page.keyboard.press('Space'); else await advance(0.5);
+    mp = await findPair('merge');
+  }
+  if (mp) {
+    const m0 = await G((g) => g.merges);
+    let tag = false;
+    await dragDie(mp[0], mp[1], async () => {
+      await page.waitForTimeout(350);
+      tag = await page.isVisible('#dropTag.on.merge');
+      await snap('2-drag');
+    });
+    check(tag, 'dragging over a matching die shows the merge tag');
+    check(await G((g) => g.merges) === m0 + 1, 'dragging a die onto a matching die merges them');
+  } else check(false, 'rolled two matching dice to merge');
+
+  // A power-up button buys a level once there are chips for it.
+  for (let i = 0; i < 400 && !(await G((g) => g.over || g.chips >= g.powerCost(3))); i++) await advance(0.5);
+  await press('.pw[data-face="3"]');
+  check(await G((g) => g.power[3] === 1), 'a power-up button buys a level');
 
   // The bot plays a whole run. The test moves the game clock itself (?manual), a quarter second per
-  // look, so slow software GL on CI plays the same run as a fast machine; every action is a real click.
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242&manual`);
+  // look, so slow software GL on CI plays the same run as a fast machine; every action is a real click,
+  // key press or drag on the page.
+  await page.goto(URL);
   await page.waitForSelector('body[data-ready="1"]', { timeout: 60000 });
-  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); window.__last = 0; });
+  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); });
   await page.click('[data-act="start"]');
 
-  let drops = 0; let trashes = 0;
-  const shots = { wave: false, boss: false, inspect: false };
+  const acts = { roll: 0, move: 0, power: 0, missed: 0 };
+  const shots = { wave: false, hand: false, boss: false };
   const deadline = Date.now() + 15 * 60 * 1000;
   while (Date.now() < deadline) {
     const s = await st(() => {
       window.__pw.advance(0.25);
       const g = window.__pw.state.game;
       const act = window.__bot.decide(g, 0.25);
-      return { phase: window.__pw.state.phase, gphase: g.phase, wave: g.waveNo, act, boss: g.monsters.some((m) => m.kind === 'mothership'), monsters: g.monsters.length, pick: window.__pw.state.pick };
+      return { phase: window.__pw.state.phase, gphase: g.phase, wave: g.waveNo, act, boss: g.monsters.some((m) => m.kind === 'gravelord' || m.kind === 'count' || m.kind === 'lich'), monsters: g.monsters.length };
     });
     if (s.phase !== 'play') break;
     const act = s.act;
-    if (act && act.type === 'place') {
-      if (s.pick !== act.slot && !(await clickCard(act.slot))) continue;
-      if ((await st(() => window.__pw.state.pick)) !== act.slot) continue;
-      if (await clickSite(act.site)) drops++;
-    } else if (act && act.type === 'trash') {
-      if (await clickCard(act.slot, 'right')) trashes++;
+    if (act && act.type === 'roll') { if (acts.roll % 3 === 2) await page.keyboard.press('Space'); else await press('#rollBtn'); acts.roll++; }
+    else if (act && act.type === 'move') { if (await dragDie(act.from, act.to)) acts.move++; else acts.missed++; }
+    else if (act && act.type === 'power') { await press(`.pw[data-face="${act.face}"]`); acts.power++; }
+    if (act && !shots.hand && s.wave >= 2 && (await page.locator('#floaters .fl.hand:not(.lost)').count())) {
+      await snapClear('4-hand'); shots.hand = true;
     }
-    if (!shots.wave && s.gphase === 'wave' && s.wave >= 4 && s.monsters >= 8) { await page.screenshot({ path: `${OUT}/3-wave.png` }); shots.wave = true; }
-    if (!shots.inspect && s.wave >= 6 && s.gphase === 'break') {
-      const p = await st(() => { const g = window.__pw.state.game; const t = g.towers.reduce((a, b) => (b.floors.length > a.floors.length ? b : a)); return window.__pw.siteClickPoint(t.site); });
-      if (p) { await page.keyboard.press('Escape'); await page.mouse.move(p.x, p.y); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/4-inspect.png` }); shots.inspect = true; }
-    }
-    if (!shots.boss && s.boss) { await st(() => window.__pw.advance(3)); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/5-boss.png` }); shots.boss = true; }
+    if (!shots.wave && s.gphase === 'wave' && s.wave >= 4 && s.monsters >= 8) { await snapClear('3-wave'); shots.wave = true; }
+    if (!shots.boss && s.boss) { await advance(3); await page.waitForTimeout(450); await snapClear('5-boss'); shots.boss = true; }
   }
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${OUT}/6-over.png` });
-  const end = await st(() => { const g = window.__pw.state.game; return { phase: window.__pw.state.phase, won: g.won, wave: g.wave, kills: g.kills, fusions: g.fusions, score: g.score, floors: g.towers.reduce((a, t) => a + t.floors.length, 0), hearts: g.hearts }; });
-  console.log(`smoke: ${JSON.stringify(end)} drops=${drops} trashes=${trashes}`);
-  check(end.phase === 'over', 'the bot plays a whole run by clicking the real page');
-  check(drops >= 25, `the bot stacks floors through the belt and the board (${drops} drops)`);
-  check(end.fusions >= 3, `floors fuse in the browser (${end.fusions})`);
-  check(end.kills >= 60, `towers kill saucers in the browser (${end.kills})`);
-  check(await page.isVisible('#modal.on [data-act="restart"]'), 'the end screen offers a new run');
-  await page.click('[data-act="restart"]');
+  await snap('6-over');
+  const end = await G((g) => ({ phase: window.__pw.state.phase, won: g.won, wave: g.wave, kills: g.kills, rolls: g.rolls, merges: g.merges, power: Object.values(g.power).reduce((a, b) => a + b, 0), score: g.score, hearts: g.hearts }));
+  console.log(`smoke: ${JSON.stringify(end)} actions=${JSON.stringify(acts)}`);
+  check(end.phase === 'over', 'the bot plays a whole run by clicking and dragging on the real page');
+  check(end.rolls >= 20, `dice are rolled through the page (${end.rolls})`);
+  check(end.merges >= 5, `dice merge through real drags (${end.merges})`);
+  check(end.kills >= 100, `dice kill monsters in the browser (${end.kills})`);
+  check(shots.hand, 'a row hand label shows over the table');
+  check(await page.isVisible('#modal.on [data-act="restart"]'), 'the end screen offers Play again');
+  await page.click('#modal.on [data-act="restart"]');
   await page.waitForTimeout(400);
-  check(await st(() => window.__pw.state.phase === 'play' && window.__pw.state.game.wave === 0), 'Play again starts a fresh run');
+  check(await st(() => window.__pw.state.phase === 'play' && window.__pw.state.game.wave === 0 && window.__pw.state.game.rolls === 0), 'Play again starts a fresh run');
+  // A few dice and the first monsters for the layout shots.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Space');
+  await advance(9);
+  await page.mouse.move(2, 2);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: `${OUT}/7-1280x720.png` });
+  await page.waitForTimeout(700);
+  await snap('7-1280x720');
   await page.setViewportSize({ width: 900, height: 1000 });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: `${OUT}/8-narrow.png`, fullPage: true });
+  await page.waitForTimeout(700);
+  await snap('8-narrow', { fullPage: true });
 } catch (e) {
   failures.push(String(e));
   console.log(`FAIL ${e}`);

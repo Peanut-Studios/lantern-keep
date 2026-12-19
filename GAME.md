@@ -1,45 +1,38 @@
-# Game design (v3 "Stack Up", 2026-12-17)
+# Game design (v4 "Dice Siege", 2026-12-18)
 
-z playtested v2 (Lantern Keep, light-gated tower defense) and ranked it last of six: "so not fun, and the graphics/characters suck", then asked: "completely revamp, tower defense but completely different concept". v3 is a new game in the same repo (the repo and itch slug stay `lantern-keep`; the title on the page is new).
+History: v1/v2 were "Lantern Keep" (light-gated tower defense), v3 was "Stack Up" (stack tower floors). z found both not fun and asked to scrap stacking for "a totally different concept" based on what is popular on itch.io. Dice and merge defense games sit high in itch's top-rated tower defense list (dice-as-units lane defense, "tower defense meets Yahtzee"), so v4 is a dice + merge defense with poker-style row hands. The repo keeps the name `lantern-keep`; the itch page is being renamed.
 
-- **Title:** Stack Up
-- **One-line pitch:** Floors roll in on a conveyor; stack them into towers. Height is range, every floor is a weapon, and matching floors fuse.
-- **Core verb:** stack (drop the floor from the belt onto a tower site).
-- **Loop:** 10 waves of saucers fly a winding road to your keep, about 5 minutes. Floors keep arriving on a 4-slot belt, during waves too, so you decide under pressure: fuse for power, mix for height and range, or cap with a roof. Wave 10 brings the Mothership.
-- **Win / lose / score:** 20 hearts; a saucer at the keep takes 1 (the Mothership 10). Survive wave 10 to win. Score = kills + 40 per wave + 3 per fusion + early-call bonus + 10 per heart left on a win.
-- **Controls:** click a floor on the belt (or keys 1-4), then click a tower site (drag and drop works too). Right click or X on a belt floor trashes it. N calls the next wave early for a bonus. F = x2 speed, P = pause, M = mute.
+- **Title:** Dice Siege
+- **One-line pitch:** Roll dice onto a casino table. Every face is a defender, matching dice merge into stronger ones, and rows that make poker hands power up.
+- **Core verbs:** roll, merge (drag a die onto a matching die), arrange (drag dice into rows that make hands).
+- **Loop:** 15 waves of monsters march round the table's rim, about 6 minutes. Kills pay chips. Chips buy rolls (each roll costs more) and face power-ups. Bosses on waves 5, 10 and 15 mess with your dice.
+- **Win / lose / score:** 10 hearts; a monster that gets round costs 1 (a boss 4 to 10). Survive wave 15. Score = kills + 50 a wave + 5 a merge + 25 a heart on a win.
 
-## Stacking rules
-- A tower's range grows with every floor (+0.38 tiles per floor above the first). A roof caps the tower for +1.2 range, but it can never grow again.
-- Every attack floor fires on its own from its own height.
-- Drop a floor onto an identical floor (same kind and level) and they fuse into the next level; fusions chain (L2 + L1 + L1 = L3). Level 3 is the max. Fusing trades height (range) for power (L2 = ~3x, L3 = ~8x damage).
-- Max 7 floors. The belt holds 4: a new arrival pushes the oldest off.
+## Rules
+- The table has 3 rows of 5 slots. **Roll** puts a tier 1 die with a random face (1 to 6) in a random empty slot.
+- Drag a die onto an empty slot to **move** it, onto a different die to **swap**, onto a die with the same face AND tier to **merge**: one die, one tier up (max 6), with a NEW random face (the gamble). Tier power: 1, 2.6, 6.5, 16, 38, 90.
+- **Row hands** (best per row, by face, empty slots ignored): Pair, Two pair, Three of a kind, Full house, Straight (1-5 or 2-6), Four of a kind, Jackpot (five). They add damage (and some fire rate) to the dice in the hand. Merging can break a hand: that is the tension.
+- **Faces:** 1 Arrow (fast single shots), 2 Fire (splash), 3 Frost (slows), 4 Bolt (chains to 3), 5 Venom (poison, % of max health: boss killer), 6 Lucky (makes chips instead of shooting).
+- **Power-ups:** per face, 5 levels, +20% damage each.
+- Dice shoot the monster furthest along the track (no range limit; the table is small).
 
-| Floor | Does |
-| --- | --- |
-| Ballista | Fast homing bolts at the saucer closest to the keep |
-| Cannon | Shells that burst on a group |
-| Catapult | Slow, long range boulders, big burst |
-| Crystal | Boosts the damage of the floors right above and below it |
-| Roof | Caps the tower: much more range, no more floors (from wave 3) |
-
-## Enemies (Kenney Tower Defense Kit saucers)
-Scout (basic), Runner (fast), Tank (armor 4), Zapper (shoots the top floor off the tallest tower nearby every 5 s), Mothership (boss, wave 10: zaps fast, costs 10 hearts).
+## Monsters (Kenney Graveyard Kit models)
+Skeleton (basic), Ghost (fast), Zombie (tough), Pumpkin (bursts into 3 pumpkinlings), Vampire (heals while untouched). Bosses: Grave Lord (w5, rerolls your best dice), The Count (w10, drains a die a tier), Pumpkin King (w15, summons pumpkinlings and rerolls dice).
 
 ## Look and feel
-- A bright, toy-like low-poly 3D diorama (three.js) built from Kenney's CC0 Tower Defense Kit: green tiles, a sandy road, trees and rocks, stacked modular towers with real weapon models that turn to face their target, hovering saucers. Soft shadows, a tilted isometric camera.
-- Juice: floors drop in with a bounce, fusions flash and squash, zaps blast floors off with debris, saucers wobble and pop into confetti, floating numbers, screen shake on leaks.
-- Interface: crisp HTML/CSS (Fredoka + Nunito), bright and chunky: the belt of floor cards along the bottom, wave and hearts at the top.
+- A midnight monster casino in low-poly 3D (three.js): a green felt dice table with gold trim and chip stacks, warm lamp light from above against a dark purple room with neon accents. Big chunky ivory-and-colored dice built in code (rounded cubes with real pips: the face up is the defender), tier shown by the die's material (ivory, jade, sapphire, ruby, amethyst, gold) and stars. Monsters from Kenney's CC0 Graveyard Kit waddle round the rim.
+- Juice: dice tumble in when rolled (a real 3D roll that lands on its face), merges slam together with a flash and a reroll spin, hands light up their row with a neon label ("STRAIGHT!"), shots fly from the die's top, kills pop chips into the air, bosses glow and their powers hit a die visibly.
+- Interface: crisp HTML/CSS casino style: deep purple and felt green, gold and neon pink, chip-shaped buttons. Fonts Fredoka + Nunito (already in the repo).
+- Sound: Kenney Casino Audio (CC0) for dice and chips, plus the synthesized music and effects.
 
 ## Out of scope
-More maps, a shop or currency, saving mid-run.
+Meta progression, more tables, online leaderboards.
 
 ## Playtest bot
-For each floor on the belt it tries every site and keeps the drop that raises the stack's expected damage on the road the most (fusions, crystals and roofs fall out of that); it trashes useless floors when the belt is full. Checks: board, stacking and fusion rules, range from height, roofs, crystals, belt, waves, leaks, armor, zappers, the boss, the bot wins 45-85%, a blind stacker (random sites) does clearly worse, the idle player loses early, a run is 2.5 to 7 minutes.
+Smart bot: free moves first (merges and swaps that raise the board's damage the most), then spends chips on a roll or a power-up, whichever adds more damage per chip. Checks: hands, rolls, moves, swaps, merges, tiers, power-ups, every face, every monster and boss, waves, leaks; the bot wins 40-85%; a bot that never arranges hands and a careless roller do clearly worse; runs last 4-8 minutes; something to do every few seconds.
 
 ## Code contract
-- Board 13 x 9 tiles, 1 unit per tile, x right, y down; the 3D scene maps (x, y) to (x, 0, y). `ROAD`, `SITES`, `BOARD` in `data.js`; `PATH`, `ROAD_TILES`, `KEEP`, `stackResult`, `floorRange`, `coverage` in `logic.js`.
-- Actions: `game.place(slot, site)`, `game.trash(slot)`, `game.callWave()`, `game.preview(slot, site)` → `{ok, why, floors, fused}`, `game.step(dt)`.
-- State: `game.phase` ('break' | 'wave' | 'won' | 'lost'), `game.wave`, `game.waveNo`, `game.breakT`, `game.hearts`, `game.conveyor[]` `{id, kind}`, `game.arriveT`, `game.towers[]` `{site, x, y, floors: [{id, kind, lvl, aim, target, fired}]}`, `game.monsters[]` `{id, kind, hp, maxHp, x, y, ang, hitT, aim, zapT}`, `game.shots[]` `{id, kind, lvl, x, y, h, ang, lob}`.
-- Events: `arrive, drop, place, fuse, blocked, trash, waveStart, waveEnd, spawn, shoot, hit, burst, armor, zap, kill, leak, win, lose`.
-- Scene (`scene3d.js`): `new Scene3D(canvas)`, `await scene.load()`, `resize(w, h)`, `handle(events)`, `update(dt, game)`, `render(game)`, `pick(clientX, clientY)` → site or -1, `siteScreen(site)` → `{x, y}` in CSS px of the canvas, `hover` (site or -1), `ghost` (`{site, floors}` or null: a translucent preview stack), `thumbnail(kind, lvl)` → data URL of a floor for the belt cards.
+- `SLOTS` (15: {i, r, c, x, y}), `PATH`, `pathAt`, `rowHand`, `handBonuses`, `boardPower` in `logic.js`; `BOARD`, `TRACK`, `RULES`, `FACES`, `HANDS`, `ENEMIES`, `BOSS_AT` in `data.js`. Board (x, y) maps to 3D (x, 0, y). Slot spacing 1.25.
+- Actions: `game.roll()`, `game.move(from, to)` (move, swap or merge), `game.preview(from, to)` → `{ok, kind: 'move'|'swap'|'merge', tier}`, `game.powerUp(face)`, `game.callWave()`, `game.step(dt)`.
+- State: `game.phase` ('break'|'wave'|'won'|'lost'), `wave`, `waveNo`, `breakT`, `hearts`, `chips`, `rollCost`, `powerCost(face)`, `power{face: lvl}`, `slots[15]` (null or `{id, face, tier, aim, fired}`), `bonus[15]` `{dmg, rate}`, `hands[3]` (null or `{row, kind, slots}`), `monsters[]` `{id, kind, hp, maxHp, x, y, ang, hitT, slow, poisonT}`, `shots[]` `{id, face, tier, x, y, h, ang}`, `queue`.
+- Events: `roll {slot, face, tier, id}`, `move {from, to}`, `swap {from, to}`, `merge {from, to, face, tier, id, gone}`, `hand {row, kind, slots}`, `powerUp {face, lvl}`, `blocked {why}`, `waveStart {wave, boss}`, `waveEnd {wave, bonus}`, `spawn`, `shoot {face, slot, tier}`, `bolt {slot, chain: [{x, y}]}`, `hit`, `burst`, `chips {slot, amount}`, `kill {kind, x, y, boss, chips}`, `leak {hearts}`, `scramble {slot, face, was, x, y}`, `drain {slot, tier, x, y}`, `summon`, `win`, `lose`.
